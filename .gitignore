@@ -1,0 +1,57 @@
+# Secrets/local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Expo / Node
+node_modules/
+.expo/
+dist/
+build/
+web-build/
+*.apk
+*.aab
+
+# Databases / user data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ML files / datasets (large or potentially licensed)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+ml/artifacts/*
+!ml/artifacts/.gitkeep
+ml/datasets/*
+!ml/datasets/.gitkeep
+*.joblib
+*.pkl
+*.pt
+*.onnx
+*.parquet
+
+# Platform/editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/
+
+# Logs
+*.log
+coverage/
