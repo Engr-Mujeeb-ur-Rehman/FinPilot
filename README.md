@@ -15,20 +15,22 @@ FinPilot is an educational financial decision-support application. It will bring
 
 1. [PROJECT_PROPOSAL.md](docs/PROJECT_PROPOSAL.md) — source scope and objectives.
 2. [WORKFLOW.md](WORKFLOW.md) — user, system, and model-feedback flows.
-3. [PLAN.md](PLAN.md) — P0–P3 milestones and two-person phased assignments.
+3. [ROADMAP.md](.planning/ROADMAP.md) — P0–P3 milestones and two-person phased assignments.
 4. [SRS.md](docs/SRS.md) — system requirements and acceptance criteria.
 5. [architecture.md](docs/architecture.md) — component architecture and data flow.
 6. [frontend-spec.md](docs/frontend-spec.md) — mobile design, screens, states, and navigation.
 7. [api-contracts.md](docs/api-contracts.md) — contract to freeze before frontend/backend integration.
 8. [database-schema.md](docs/database-schema.md) — entities, relationships and data retention.
-9. [data-and-ml-plan.md](docs/data-and-ml-plan.md) — data validation, ML baselines and evaluation.
-10. [testing-plan.md](docs/testing-plan.md) and [P0_CHECKLIST.md](docs/P0_CHECKLIST.md).
+9. [data-and-ml.md](docs/data-and-ml.md) — data validation, ML baselines and evaluation.
+10. [testing.md](docs/testing.md) and [P0_CHECKLIST.md](docs/P0_CHECKLIST.md).
+11. [TODO.md](docs/TODO.md) — current progress and actionable work register.
+12. [.planning/STATE.md](.planning/STATE.md) — tracked workflow state.
 
 ## Repo structure
 
 ```text
 FinPilot/
-├── README.md, WORKFLOW.md, PLAN.md
+├── README.md, WORKFLOW.md
 ├── docs/               # SRS, architecture, mobile UI, API, database, ML, tests
 ├── mobile/             # future Expo + React Native application
 ├── backend/            # future FastAPI + services + SQLite

@@ -1,0 +1,13 @@
+{
+  "mode": "interactive",
+  "planning": {
+    "roadmap": "ROADMAP.md",
+    "requirements": "REQUIREMENTS.md"
+  },
+  "workflow": {
+    "executionMode": "solo",
+    "requirePhaseSignoff": true,
+    "requireTestsBeforeCompletion": true,
+    "sharedPhaseReview": true
+  }
+}

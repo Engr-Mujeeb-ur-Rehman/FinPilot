@@ -117,13 +117,27 @@ flowchart TD
     class D done;
 ```
 
+### Solo execution override
+
+When one developer owns the project, preserve both assigned workstreams but
+execute them sequentially:
+
+1. Complete Developer A's assignment.
+2. Complete Developer B's assignment.
+3. Perform the cross-review as a self-review against the requirements and
+   acceptance tests.
+4. Integrate both parts.
+5. Run the phase tests and update documentation.
+
+This changes staffing, not scope or quality gates.
+
 ## 5. Before coding: P0 decision sequence
 
 1. **Confirm MVP scope and constraints** (`docs/SRS.md`).
 2. **Agree on screen designs and navigation** (`docs/frontend-spec.md`).
 3. **Agree on API endpoints, errors and JSON** (`docs/api-contracts.md`).
 4. **Agree on entities, relationships and model-history schema** (`docs/database-schema.md`).
-5. **Agree on data timing, validation split and training target** (`docs/data-and-ml-plan.md`).
+5. **Agree on data timing, validation split and training target** (`docs/data-and-ml.md`).
 6. **Review architecture and interface boundaries** (`docs/architecture.md`).
 7. **Mark P0 review sign-off and unresolved items** (`docs/P0_CHECKLIST.md`).
 8. Only after that, begin P1 app/backend setup and local connectivity.

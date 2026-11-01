@@ -1,0 +1,9 @@
+{
+  "timestamp_utc": "2026-11-01T18:26:23.214431+00:00",
+  "ticker": "INVALID$$",
+  "period": "1mo",
+  "provider": "yfinance",
+  "auto_adjust": true,
+  "status": "fail",
+  "error": "ValueError: Provider returned no rows; symbol may be invalid or data unavailable"
+}

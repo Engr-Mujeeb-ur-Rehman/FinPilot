@@ -1,0 +1,19 @@
+{
+  "timestamp_utc": "2026-11-01T18:26:10.134190+00:00",
+  "ticker": "AAPL",
+  "period": "1y",
+  "provider": "yfinance",
+  "auto_adjust": true,
+  "status": "pass",
+  "rows": 251,
+  "first_session": "2025-10-31 00:00:00-04:00",
+  "last_session": "2026-10-30 00:00:00-04:00",
+  "columns": [
+    "Open",
+    "High",
+    "Low",
+    "Close",
+    "Volume"
+  ],
+  "note": "Feasibility only: returned data is not necessarily real-time or exchange-grade."
+}

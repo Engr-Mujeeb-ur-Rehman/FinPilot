@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "FinPilot",
+    "slug": "finpilot",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "finpilot",
+    "plugins": ["expo-router"],
+    "android": {
+      "package": "com.finpilot.app"
+    }
+  }
+}

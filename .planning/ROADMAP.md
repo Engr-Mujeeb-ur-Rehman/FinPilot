@@ -1,4 +1,12 @@
-# FinPilot — PLAN.md
+﻿# FinPilot — Implementation Roadmap
+
+## Solo execution mode
+
+The Developer A/Developer B split below is preserved as the responsibility map.
+Because this project is currently being completed by one developer, the same
+developer performs both assignments in sequence, reviews each half against the
+other half, integrates the work, runs the phase tests, and updates the
+documentation before advancing. No planned responsibility is skipped.
 
 ## 1. Team Working Strategy
 
@@ -65,7 +73,7 @@ Must be completed first.
 
 - Requirements
 - WORKFLOW.md
-- PLAN.md
+- .planning/ROADMAP.md
 - Repository structure
 - Git workflow
 - API contracts
@@ -120,7 +128,7 @@ Last phase.
 FinPilot/
 │
 ├── README.md
-├── PLAN.md
+├── .planning/ROADMAP.md
 ├── WORKFLOW.md
 ├── .gitignore
 │
@@ -130,7 +138,7 @@ FinPilot/
 │   ├── api-contracts.md
 │   ├── database-schema.md
 │   ├── model-card.md
-│   └── testing-plan.md
+│   └── testing-.planning/ROADMAP.md
 │
 ├── mobile/
 │   ├── app/
@@ -197,7 +205,7 @@ FinPilot/
 
 ## Joint Work
 - Review WORKFLOW.md.
-- Review PLAN.md.
+- Review .planning/ROADMAP.md.
 - Finalize MVP scope.
 - Finalize architecture.
 - Finalize naming conventions.
@@ -1322,7 +1330,7 @@ Follow this exact order:
 ## Step 1
 Both read and approve:
 - WORKFLOW.md
-- PLAN.md
+- .planning/ROADMAP.md
 
 ## Step 2
 Create:

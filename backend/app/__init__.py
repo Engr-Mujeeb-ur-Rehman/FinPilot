@@ -1,0 +1,1 @@
+"""FinPilot FastAPI application."""
