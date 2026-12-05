@@ -1,75 +1,91 @@
 # FinPilot
 
-**Academic project:** Adaptive AI-Based Financial Decision Support and Portfolio Risk Optimization System  
-**Platform:** Android-first mobile application built with React Native, Expo and TypeScript  
-**Backend:** Python / FastAPI, running on the same Wi-Fi network as the test phone  
-**Budget:** No paid APIs or mandatory paid hosting.
+FinPilot is an academic, Android-first financial decision-support project. It combines a React Native/Expo mobile app, a FastAPI backend, and a technical stock-direction model with portfolio risk analysis and optimization.
 
-> **Current status: P0 documentation and project folder skeleton only.** No app, API, training pipeline or database has been implemented or validated yet. The folders are placeholders for later phases.
+> **This is an educational tool, not investment advice, a brokerage, or an automated trading system. Predictions and optimization results do not guarantee returns.**
 
-## What FinPilot will do
+## Project progress
 
-FinPilot is an educational financial decision-support application. It will bring together historical/delayed stock prices, technical signals, available financial-news sentiment, stock-movement probability, portfolio risk analysis, risk-constrained allocation suggestions, prediction history and an adaptive model-evaluation workflow. **It is not a brokerage, an automatic trading system, or a guarantee of profitability.**
+### Implemented
 
-## Start here — in order
+- Expo mobile app with Home, Markets, Stock Details, Portfolio, Insights, Profile, authentication, and administrator screens.
+- FastAPI backend with SQLite persistence, user-isolated portfolios and predictions, authentication, role-based admin operations, and API health/status endpoints.
+- Historical market-data handling, an NYSE session calendar, and a 15-feature technical pipeline.
+- Technical model training/evaluation workflow and prediction serving. The currently active model is `xgb-p1-v1`.
+- Portfolio analysis, diversification metrics, and constrained long-only SciPy optimization.
+- API/UI contract for sentiment availability. The app can report that sentiment is unavailable instead of presenting fabricated headlines or scores.
 
-1. [PROJECT_PROPOSAL.md](docs/PROJECT_PROPOSAL.md) — source scope and objectives.
-2. [WORKFLOW.md](WORKFLOW.md) — user, system, and model-feedback flows.
-3. [ROADMAP.md](.planning/ROADMAP.md) — P0–P3 milestones and two-person phased assignments.
-4. [SRS.md](docs/SRS.md) — system requirements and acceptance criteria.
-5. [architecture.md](docs/architecture.md) — component architecture and data flow.
-6. [frontend-spec.md](docs/frontend-spec.md) — mobile design, screens, states, and navigation.
-7. [api-contracts.md](docs/api-contracts.md) — contract to freeze before frontend/backend integration.
-8. [database-schema.md](docs/database-schema.md) — entities, relationships and data retention.
-9. [data-and-ml.md](docs/data-and-ml.md) — data validation, ML baselines and evaluation.
-10. [testing.md](docs/testing.md) and [P0_CHECKLIST.md](docs/P0_CHECKLIST.md).
-11. [TODO.md](docs/TODO.md) — current progress and actionable work register.
-12. [.planning/STATE.md](.planning/STATE.md) — tracked workflow state.
+### In progress: Phase 12, sentiment
 
-## Repo structure
+- The sentiment endpoint currently reports data as unavailable. **No live news provider or FinBERT classifier is enabled.**
+- Provider approval, data rights, model licensing, and final cutoff policies remain decision gates before live sentiment work.
+- The technical-only model remains active and unchanged. Its existing report records **49.45% test accuracy** and **0.5002 ROC-AUC**. Recent evaluation-code corrections have not been followed by a new training run, so those metrics have not been regenerated. The old backtest results are marked superseded in the report.
+- The P1 physical-device check is still open: verify Expo Go can reach the backend over the same Wi-Fi network.
 
-```text
-FinPilot/
-├── README.md, WORKFLOW.md
-├── docs/               # SRS, architecture, mobile UI, API, database, ML, tests
-├── mobile/             # future Expo + React Native application
-├── backend/            # future FastAPI + services + SQLite
-├── ml/                 # future training notebooks, artifacts and evaluations
-├── data/               # sample/raw/processed; real datasets must be license-checked
-├── scripts/            # future data probes and outcome/retraining scripts
-└── .github/            # collaboration and pull-request templates
+See the [project roadmap](.planning/ROADMAP.md), [current workflow state](.planning/STATE.md), and [project TODO](docs/TODO.md) for phase details and remaining work.
+
+## Run locally
+
+Install Python dependencies from `backend/requirements.txt` and JavaScript dependencies from `mobile/package.json`. Then start the backend and mobile app in separate terminals:
+
+```powershell
+cd backend
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-## Team conventions
-
-- **Both developers work in every phase.** In frontend, split screens; in backend, split endpoints/services; in database, split tables; in ML, split experiments. Swap reviews and integrate before advancing.
-- Use `main` for approved stable work, `develop` for integration, `feature/...` for isolated tasks.
-- Never commit `.env`, credentials, SQLite databases with user data, large model artifacts, or private investment information.
-- Record actual test evidence. No predicted accuracy, sentiment availability, or retraining improvement is guaranteed.
-
-## P0 stock-data feasibility command (run on your own laptop)
-
-After installing Python and connecting to the internet:
-
-```bash
-python -m pip install -r scripts/requirements-data-probe.txt
-python scripts/check_data_availability.py --ticker AAPL --period 1y
-python scripts/check_data_availability.py --ticker 'INVALID$$' --period 1mo
+```powershell
+cd mobile
+npm start
 ```
 
-Capture actual outputs in `docs/data-feasibility-results.md`. This check has **not** been executed against the provider in this starter bundle, and success depends on the network/provider.
+For web, run `npx expo start --web` from `mobile/`. The backend health endpoint is `http://127.0.0.1:8000/api/v1/health`. A physical Android device must use the computer's LAN IP, not `localhost`; the app has a server settings panel for configuring this address.
 
-## P0 boundary
+Detailed setup, demo-account, and run instructions are in [RUN.md](RUN.md).
 
-Before real coding begins, both developers should approve the **open decisions** and checkboxes in [P0_CHECKLIST.md](docs/P0_CHECKLIST.md). The `mobile/`, `backend/` and `ml/` directories deliberately contain no runnable app yet.
+## Verification
 
-## Local development (planned, not yet installed)
+Run backend tests:
 
-- VS Code, Python, Node.js, Git, Expo Go on Android.
-- Mobile reaches FastAPI via `http://<laptop-LAN-IP>:8000` when both devices are on the same Wi-Fi. Do not use `localhost` as the phone's backend URL.
-- Use available *historical/delayed* quotes from yfinance with caching and failure handling; data continuity and redistribution rights are not guaranteed by the library.
-- Use public/offline news samples if timely free headlines are unavailable; never mislabel offline sentiment as live.
+```powershell
+cd backend
+python -m pytest -q
+```
 
-## Project license
+Run the mobile TypeScript check:
 
-Not yet selected. **Choose a license before publicly releasing the repository or redistributing training data.**
+```powershell
+cd mobile
+npm run typecheck
+```
+
+The latest recorded verification passed **46 backend tests** and the mobile type-check. No model retraining was performed as part of the latest technical evaluation corrections.
+
+## Repository map
+
+| Path | Contents |
+| --- | --- |
+| [`backend/`](backend/) | FastAPI application, services, SQLite layer, and tests |
+| [`mobile/`](mobile/) | Expo/React Native app |
+| [`ml/training/`](ml/training/) | Technical-model training and evaluation code |
+| [`ml/evaluation/`](ml/evaluation/) | Baseline report and comparison results |
+| [`data/`](data/) | Sample data and local runtime data; private/generated data is not committed |
+| [`docs/`](docs/) | Requirements, architecture, API, data/ML, testing, and model documentation |
+| [`.planning/`](.planning/) | Roadmap, phase plans, decisions, and workflow state |
+
+## Key documentation
+
+- [Project proposal](docs/PROJECT_PROPOSAL.md)
+- [Run instructions](RUN.md)
+- [API contracts](docs/api-contracts.md)
+- [Data and ML approach](docs/data-and-ml.md)
+- [Model card](docs/model-card.md)
+- [Baseline evaluation report](ml/evaluation/p1_baseline_report.md)
+- [Testing guide](docs/testing.md)
+
+## Data and security notes
+
+- Market data is historical/delayed and subject to provider availability and redistribution terms.
+- Local `.env` files, secrets, SQLite databases, trained model binaries, and generated datasets are ignored by Git. Do not commit credentials or personal financial data.
+- Verify model performance on fresh, properly separated data before relying on any evaluation result.
+
+The repository's distribution license has not yet been selected. Choose and document a license before public release or redistribution of data.
