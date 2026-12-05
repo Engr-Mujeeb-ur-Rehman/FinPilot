@@ -54,6 +54,11 @@ from app.services.market_data import (
     get_stock_history,
     validate_ticker,
 )
+from app.services.sentiment import (
+    SentimentUnavailableError,
+    get_stock_sentiment,
+    unavailable_sentiment,
+)
 
 router = APIRouter(prefix="/api/v1")
 
@@ -87,6 +92,10 @@ def _compute_stock_analysis(ticker: str, as_of_session: str | None = None) -> tu
 
     score = predict_direction(feature_snapshot)
     target_sess = next_trading_session(resolved_session)
+    try:
+        sentiment = get_stock_sentiment(symbol, resolved_session)
+    except SentimentUnavailableError:
+        sentiment = unavailable_sentiment("service_unavailable")
 
     response = StockAnalysisResponse(
         ticker=symbol,
@@ -122,7 +131,7 @@ def _compute_stock_analysis(ticker: str, as_of_session: str | None = None) -> tu
             bb_width_20d=round(float(last_row["bb_width_20d"]), 4),
             volume_ratio_20d=round(float(last_row["volume_ratio_20d"]), 4),
         ),
-        sentiment=None,
+        sentiment=sentiment,
         explanation=None,
         retrieved_at=history_res.retrieved_at,
     )
