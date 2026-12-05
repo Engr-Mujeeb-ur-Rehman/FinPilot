@@ -6,7 +6,7 @@ work required to reach the final demo.
 
 **Last updated:** 2026-12-04  
 **Overall progress:** 65%  
-**Current phase:** P1 Complete (Code & Automated Tests) → Ready for P2 (Advanced AI)  
+**Current phase:** P1 Complete (Code & Automated Tests) → P2 Phase 12 (FinBERT Sentiment) planned; implementation not started
 **Current status:** All P1 Core MVP software slices (Phases 1–11) plus multi-user Authentication & Admin RBAC (`D-11`) are implemented, integrated end-to-end, and verified (`32` backend pytest tests, TypeScript check, and Metro web bundle passing). Only manual physical Android Wi-Fi handset verification remains open from P1.  
 **Execution mode:** Solo developer. Complete both assigned workstreams and self-review before advancing each phase.
 
@@ -44,6 +44,9 @@ work required to reach the final demo.
 
 ## P2 — Advanced AI
 
+- `[x]` Research Phase 12 implementation and repository integration; no sentiment code has been implemented yet ([research notes](../.planning/phases/12-finbert-sentiment/12-RESEARCH.md)).
+- `[x]` Create and verify Phase 12 execution plans with explicit provider, data-rights, cutoff, dependency, and model-license approval gates ([plans](../.planning/phases/12-finbert-sentiment/)).
+- `[ ]` Implement Phase 12 sentiment after the plan's decision checkpoint; live-news retrieval, FinBERT dependency/model use, and final cutoff/API policies are not yet approved.
 - `[ ]` Add dated FinBERT sentiment with honest availability labeling.
 - `[ ]` Compare technical-only and combined models on identical chronological samples.
 - `[ ]` Add SHAP explanations and safe UI presentation.
