@@ -1,10 +1,21 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.admin import router as admin_router
+from app.api.auth import router as auth_router
 from app.api.routes import router
 from app.db.database import initialize_database
 
-app = FastAPI(title="FinPilot API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    initialize_database()
+    yield
+
+
+app = FastAPI(title="FinPilot API", version="1.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -13,8 +24,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(router)
-
-
-@app.on_event("startup")
-def startup() -> None:
-    initialize_database()
+app.include_router(auth_router)
+app.include_router(admin_router)

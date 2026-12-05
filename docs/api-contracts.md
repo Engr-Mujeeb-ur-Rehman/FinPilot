@@ -218,3 +218,22 @@ If optimization fails, use `status: "infeasible"` with a reason and no suggested
 - Whether users can hold cash; if so add separate cash balance and update optimizer rules.
 - Quote cache freshness and retriable error policy.
 - How one demo user's identity is represented on a LAN-only API.
+
+## 6. Authentication and Admin Contracts (D-11)
+
+Approved scope expansion ([D-11](decisions/D-11-authentication-and-admin.md)) adds bearer-token authentication (`Authorization: Bearer <access_token>`) and role-based administrator endpoints under `/api/v1`:
+
+| Method & Path | Access | Summary |
+|---|---|---|
+| `POST /auth/register` | Public | Create user (`full_name`, `email`, `password`), default preferences + portfolio, and return `AuthResponse` (`201`) |
+| `POST /auth/login` | Public | Verify credentials (throttled after 5 failures / 15m) and return `AuthResponse` (`200`) |
+| `POST /auth/logout` | Bearer | Revoke current `auth_sessions` JTI (`204`) |
+| `GET /auth/me` | Bearer | Return current `UserPublic` profile (`200`) |
+| `PATCH /auth/me` | Bearer | Update `full_name` (`200`) |
+| `POST /auth/change-password` | Bearer | Verify `current_password`, update hash, revoke other sessions (`204`) |
+| `GET /admin/stats` | Admin | Platform totals, active/disabled users, live sessions, workspace counts (`200`) |
+| `GET /admin/users` | Admin | List/filter users (`search`, `role`, `status`) with workspace & session counts (`200`) |
+| `GET /admin/users/{id}` | Admin | Single user summary (`200`) |
+| `PATCH /admin/users/{id}` | Admin | Update `role` (`user`/`admin`) or `is_active` (revokes sessions when disabled; prevents self-lockout and removing the last admin) (`200`) |
+| `DELETE /admin/users/{id}` | Admin | Delete non-self user and cascade workspace rows (`204`) |
+

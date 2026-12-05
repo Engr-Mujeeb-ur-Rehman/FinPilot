@@ -4,10 +4,23 @@
     "slug": "finpilot",
     "version": "0.1.0",
     "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
     "scheme": "finpilot",
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-font"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.finpilot.app"
+    },
     "android": {
-      "package": "com.finpilot.app"
+      "package": "com.finpilot.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#FAF8F5"
+      }
+    },
+    "web": {
+      "bundler": "metro"
     }
   }
 }

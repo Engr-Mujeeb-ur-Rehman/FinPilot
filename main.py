@@ -1,20 +1,8 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path
+import sys
 
-from app.api.routes import router
-from app.db.database import initialize_database
+BACKEND_DIR = Path(__file__).resolve().parent / "backend"
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
 
-app = FastAPI(title="FinPilot API", version="1.0.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-app.include_router(router)
-
-
-@app.on_event("startup")
-def startup() -> None:
-    initialize_database()
+from app.main import app  # noqa: E402,F401

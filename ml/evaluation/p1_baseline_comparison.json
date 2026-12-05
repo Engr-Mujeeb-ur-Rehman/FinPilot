@@ -1,0 +1,410 @@
+{
+  "generated_at": "2026-12-05T00:59:04.383059+00:00",
+  "tickers": [
+    "AAPL",
+    "AMZN",
+    "GOOGL",
+    "JPM",
+    "META",
+    "MSFT",
+    "NVDA",
+    "V"
+  ],
+  "period": "2y",
+  "price_adjustment": "yfinance auto_adjust=True (completed daily bars)",
+  "feature_schema_version": "p1-tech-v1",
+  "feature_columns": [
+    "return_1d",
+    "return_5d",
+    "momentum_10d",
+    "close_to_sma_10",
+    "close_to_sma_20",
+    "close_to_sma_50",
+    "ema_spread_ratio",
+    "rsi_14_scaled",
+    "macd_ratio",
+    "macd_hist_ratio",
+    "volatility_20d",
+    "bb_width_20d",
+    "bb_position",
+    "volume_change_1d",
+    "volume_ratio_20d"
+  ],
+  "dataset_rows": 3608,
+  "dataset_checksum": "5d9ce4f015c9aee5",
+  "splits": {
+    "train": {
+      "rows": 2520,
+      "start": "2025-02-19",
+      "end": "2026-05-20"
+    },
+    "validation": {
+      "rows": 544,
+      "start": "2026-05-21",
+      "end": "2026-08-27"
+    },
+    "test": {
+      "rows": 544,
+      "start": "2026-08-28",
+      "end": "2026-12-03"
+    }
+  },
+  "selected_active_version": "xgb-p1-v1",
+  "selected_active_name": "XGBoost",
+  "experiments": [
+    {
+      "experiment_id": "E0",
+      "name": "Naive Always-UP Benchmark",
+      "version": "naive-up-v1",
+      "notes": "Constant UP baseline",
+      "validation_selection_score": 0.4765,
+      "metrics": {
+        "train": {
+          "n_observations": 2520,
+          "evaluation_start": "2025-02-19",
+          "evaluation_end": "2026-05-20",
+          "positive_rate": 0.5242,
+          "accuracy": 0.5242,
+          "precision": 0.5242,
+          "recall": 1.0,
+          "f1": 0.6878,
+          "roc_auc": 0.5,
+          "backtest_return": -0.0887,
+          "max_drawdown": 0.2548,
+          "confusion_matrix": [
+            [
+              0,
+              1199
+            ],
+            [
+              0,
+              1321
+            ]
+          ]
+        },
+        "validation": {
+          "n_observations": 544,
+          "evaluation_start": "2026-05-21",
+          "evaluation_end": "2026-08-27",
+          "positive_rate": 0.5037,
+          "accuracy": 0.5037,
+          "precision": 0.5037,
+          "recall": 1.0,
+          "f1": 0.6699,
+          "roc_auc": 0.5,
+          "backtest_return": -0.0054,
+          "max_drawdown": 0.1027,
+          "confusion_matrix": [
+            [
+              0,
+              270
+            ],
+            [
+              0,
+              274
+            ]
+          ]
+        },
+        "test": {
+          "n_observations": 544,
+          "evaluation_start": "2026-08-28",
+          "evaluation_end": "2026-12-03",
+          "positive_rate": 0.4816,
+          "accuracy": 0.4816,
+          "precision": 0.4816,
+          "recall": 1.0,
+          "f1": 0.6501,
+          "roc_auc": 0.5,
+          "backtest_return": -0.1261,
+          "max_drawdown": 0.1788,
+          "confusion_matrix": [
+            [
+              0,
+              282
+            ],
+            [
+              0,
+              262
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "experiment_id": "E1",
+      "name": "Logistic Regression",
+      "version": "logreg-p1-v1",
+      "notes": "StandardScaler + L2 LogisticRegression",
+      "validation_selection_score": 0.5785,
+      "metrics": {
+        "train": {
+          "n_observations": 2520,
+          "evaluation_start": "2025-02-19",
+          "evaluation_end": "2026-05-20",
+          "positive_rate": 0.5242,
+          "accuracy": 0.5317,
+          "precision": 0.5576,
+          "recall": 0.517,
+          "f1": 0.5365,
+          "roc_auc": 0.5451,
+          "backtest_return": 0.2304,
+          "max_drawdown": 0.2762,
+          "confusion_matrix": [
+            [
+              657,
+              542
+            ],
+            [
+              638,
+              683
+            ]
+          ]
+        },
+        "validation": {
+          "n_observations": 544,
+          "evaluation_start": "2026-05-21",
+          "evaluation_end": "2026-08-27",
+          "positive_rate": 0.5037,
+          "accuracy": 0.5074,
+          "precision": 0.5093,
+          "recall": 0.6022,
+          "f1": 0.5518,
+          "roc_auc": 0.5094,
+          "backtest_return": 0.0059,
+          "max_drawdown": 0.1435,
+          "confusion_matrix": [
+            [
+              111,
+              159
+            ],
+            [
+              109,
+              165
+            ]
+          ]
+        },
+        "test": {
+          "n_observations": 544,
+          "evaluation_start": "2026-08-28",
+          "evaluation_end": "2026-12-03",
+          "positive_rate": 0.4816,
+          "accuracy": 0.443,
+          "precision": 0.4337,
+          "recall": 0.5115,
+          "f1": 0.4694,
+          "roc_auc": 0.4398,
+          "backtest_return": -0.2196,
+          "max_drawdown": 0.2569,
+          "confusion_matrix": [
+            [
+              107,
+              175
+            ],
+            [
+              128,
+              134
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "experiment_id": "E2",
+      "name": "Random Forest",
+      "version": "rf-p1-v1",
+      "notes": "200 trees, max_depth=5, balanced_subsample",
+      "validation_selection_score": 0.5543,
+      "metrics": {
+        "train": {
+          "n_observations": 2520,
+          "evaluation_start": "2025-02-19",
+          "evaluation_end": "2026-05-20",
+          "positive_rate": 0.5242,
+          "accuracy": 0.7099,
+          "precision": 0.7509,
+          "recall": 0.6684,
+          "f1": 0.7072,
+          "roc_auc": 0.7932,
+          "backtest_return": 3.4138,
+          "max_drawdown": 0.1099,
+          "confusion_matrix": [
+            [
+              906,
+              293
+            ],
+            [
+              438,
+              883
+            ]
+          ]
+        },
+        "validation": {
+          "n_observations": 544,
+          "evaluation_start": "2026-05-21",
+          "evaluation_end": "2026-08-27",
+          "positive_rate": 0.5037,
+          "accuracy": 0.5,
+          "precision": 0.5038,
+          "recall": 0.4891,
+          "f1": 0.4963,
+          "roc_auc": 0.5109,
+          "backtest_return": 0.0725,
+          "max_drawdown": 0.0899,
+          "confusion_matrix": [
+            [
+              138,
+              132
+            ],
+            [
+              140,
+              134
+            ]
+          ]
+        },
+        "test": {
+          "n_observations": 544,
+          "evaluation_start": "2026-08-28",
+          "evaluation_end": "2026-12-03",
+          "positive_rate": 0.4816,
+          "accuracy": 0.5147,
+          "precision": 0.4963,
+          "recall": 0.5115,
+          "f1": 0.5038,
+          "roc_auc": 0.4931,
+          "backtest_return": -0.0492,
+          "max_drawdown": 0.1999,
+          "confusion_matrix": [
+            [
+              146,
+              136
+            ],
+            [
+              128,
+              134
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "experiment_id": "E3",
+      "name": "XGBoost",
+      "version": "xgb-p1-v1",
+      "notes": "TimeSeriesSplit walk-forward (depth4_lr03, cv=0.5143)",
+      "validation_selection_score": 0.5801,
+      "metrics": {
+        "train": {
+          "n_observations": 2520,
+          "evaluation_start": "2025-02-19",
+          "evaluation_end": "2026-05-20",
+          "positive_rate": 0.5242,
+          "accuracy": 0.7917,
+          "precision": 0.7612,
+          "recall": 0.8781,
+          "f1": 0.8155,
+          "roc_auc": 0.8878,
+          "backtest_return": 3.9217,
+          "max_drawdown": 0.0687,
+          "confusion_matrix": [
+            [
+              835,
+              364
+            ],
+            [
+              161,
+              1160
+            ]
+          ]
+        },
+        "validation": {
+          "n_observations": 544,
+          "evaluation_start": "2026-05-21",
+          "evaluation_end": "2026-08-27",
+          "positive_rate": 0.5037,
+          "accuracy": 0.5018,
+          "precision": 0.5047,
+          "recall": 0.5912,
+          "f1": 0.5445,
+          "roc_auc": 0.5184,
+          "backtest_return": 0.0014,
+          "max_drawdown": 0.0673,
+          "confusion_matrix": [
+            [
+              111,
+              159
+            ],
+            [
+              112,
+              162
+            ]
+          ]
+        },
+        "test": {
+          "n_observations": 544,
+          "evaluation_start": "2026-08-28",
+          "evaluation_end": "2026-12-03",
+          "positive_rate": 0.4816,
+          "accuracy": 0.4945,
+          "precision": 0.4807,
+          "recall": 0.6183,
+          "f1": 0.5409,
+          "roc_auc": 0.5002,
+          "backtest_return": -0.0874,
+          "max_drawdown": 0.1665,
+          "confusion_matrix": [
+            [
+              107,
+              175
+            ],
+            [
+              100,
+              162
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "per_ticker_test": {
+    "AAPL": {
+      "n": 68,
+      "accuracy": 0.5294,
+      "positive_rate": 0.4706
+    },
+    "AMZN": {
+      "n": 68,
+      "accuracy": 0.4559,
+      "positive_rate": 0.4706
+    },
+    "GOOGL": {
+      "n": 68,
+      "accuracy": 0.4706,
+      "positive_rate": 0.5
+    },
+    "JPM": {
+      "n": 68,
+      "accuracy": 0.4412,
+      "positive_rate": 0.5
+    },
+    "META": {
+      "n": 68,
+      "accuracy": 0.6029,
+      "positive_rate": 0.4706
+    },
+    "MSFT": {
+      "n": 68,
+      "accuracy": 0.4853,
+      "positive_rate": 0.4559
+    },
+    "NVDA": {
+      "n": 68,
+      "accuracy": 0.4559,
+      "positive_rate": 0.4265
+    },
+    "V": {
+      "n": 68,
+      "accuracy": 0.5147,
+      "positive_rate": 0.5588
+    }
+  }
+}

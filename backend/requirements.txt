@@ -3,3 +3,11 @@ uvicorn[standard]
 pydantic
 yfinance
 pandas
+numpy
+scipy
+scikit-learn
+xgboost
+joblib
+PyJWT>=2.8
+httpx
+pytest

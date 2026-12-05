@@ -1,10 +1,27 @@
--- FinPilot P0 proposed SQLite schema; execute only when approved during P1.
+-- FinPilot SQLite schema (executed by backend/app/db/database.py on startup).
+-- Auth columns on `users` are also added to older databases by a startup migration,
+-- which additionally creates the unique index idx_users_email (see D-11).
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     display_name TEXT NOT NULL DEFAULT 'Demo User',
+    email TEXT,
+    password_hash TEXT,
+    role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user','admin')),
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),
+    last_login_at TEXT,
     created_at TEXT NOT NULL
+);
+
+-- One row per issued access token (JWT `jti`), so sign-out and admin
+-- deactivation revoke tokens immediately.
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    jti TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS user_preferences (
@@ -101,3 +118,4 @@ CREATE TABLE IF NOT EXISTS experiences (
 CREATE INDEX IF NOT EXISTS idx_predictions_user_created ON predictions(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_predictions_target ON predictions(target_session);
 CREATE INDEX IF NOT EXISTS idx_portfolios_user ON portfolios(user_id);
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);

@@ -4,15 +4,11 @@ This is the actionable progress register for the project. The detailed implement
 sequence is tracked in [.planning/ROADMAP.md](../.planning/ROADMAP.md); this file records current status and the
 work required to reach the final demo.
 
-**Last updated:** 2026-11-01  
-**Overall progress:** 30%  
-**Current phase:** P1 — Project Setup  
-**Current status:** P0 is approved for MVP implementation. The FastAPI and SQLite
-foundations, polished Expo shell, shared UI components, market summary API, and
-Markets-to-backend search slice, and stock detail/history view are implemented
-and validated. Mobile-device verification and prediction/portfolio logic remain.
-**Execution mode:** Solo developer. Complete both assigned workstreams and
-self-review before advancing each phase.
+**Last updated:** 2026-12-04  
+**Overall progress:** 65%  
+**Current phase:** P1 Complete (Code & Automated Tests) → Ready for P2 (Advanced AI)  
+**Current status:** All P1 Core MVP software slices (Phases 1–11) plus multi-user Authentication & Admin RBAC (`D-11`) are implemented, integrated end-to-end, and verified (`32` backend pytest tests, TypeScript check, and Metro web bundle passing). Only manual physical Android Wi-Fi handset verification remains open from P1.  
+**Execution mode:** Solo developer. Complete both assigned workstreams and self-review before advancing each phase.
 
 ## Status legend
 
@@ -23,40 +19,38 @@ self-review before advancing each phase.
 
 ## P0 — Foundation
 
-- `[x]` Resolve the 10 open decisions in [P0_CHECKLIST.md](P0_CHECKLIST.md) and record accepted choices in `docs/decisions/`.
-- `[~]` Run the data-feasibility probe and record actual provider, timing, invalid-ticker, offline, adjustment, news, and terms evidence. All safe checks are recorded; offline behavior and final calendar validation remain.
+- `[x]` Resolve the 10 open decisions in [P0_CHECKLIST.md](P0_CHECKLIST.md) and record accepted choices in `docs/decisions/` (plus `D-11` for Auth & Admin RBAC).
+- `[x]` Run the data-feasibility probe and implement NYSE holiday/completed-bar calendar handling (`backend/app/services/calendar.py`).
 - `[x]` Complete the solo review and sign-off for requirements, workflow, architecture, API contracts, database schema, ML plan, testing plan, Git policy, and environment policy.
 
-**P0 progress:** 67% (2 complete, 1 in progress; live offline-device and final calendar checks deferred)
+**P0 progress:** 100% (3/3 complete)
 
 ## P1 — Core MVP
 
-- `[x]` Create and install the Expo TypeScript mobile shell.
-- `[x]` Create the FastAPI backend foundation and `/health` endpoint.
-- `[~]` Connect mobile to backend over the local Wi-Fi network. The API client and
-  LAN configuration are implemented; physical-device verification remains.
-- `[x]` Build the eight mock-data screens with loading, empty, and error states.
+- `[x]` Create and install the Expo TypeScript mobile shell (React Navigation bottom tabs, stacks, Warm Editorial & Graphite/Sage themes).
+- `[x]` Create the FastAPI backend foundation, `/health` endpoint, authentication (`/auth/*`), and administrator panel (`/admin/*`).
+- `[~]` Connect mobile to backend over the local Wi-Fi network. Web/localhost integration and configurable LAN URL (`ServerSettingsPanel` & `ProfileScreen`) are verified; manual physical Android handset check remains.
+- `[x]` Build all core screens plus `SignIn`, `SignUp`, and `Admin` screens with loading, empty, offline, and error states.
 - `[x]` Add shared frontend components, navigation, forms, and API-state handling.
-- `[~]` Implement the frozen core API contracts. Health, preferences, portfolio,
-  stock summary, and stock history contracts are implemented; prediction contracts remain.
-- `[ ]` Implement SQLite schema, initialization, repositories, and persistence.
-- `[ ]` Build completed-bar market data and feature-engineering pipeline.
-- `[ ]` Train and evaluate the agreed baseline direction model.
-- `[ ]` Integrate prediction serving, persistence, and mobile rendering.
-- `[ ]` Implement portfolio risk analysis.
-- `[ ]` Implement constrained portfolio optimization.
+- `[x]` Implement the core P1 API contracts (`/health`, `/stocks/{ticker}`, `/stocks/{ticker}/history`, `/stocks/{ticker}/analysis`, `/predictions`, `/predictions/history`, `/models/status`, `/preferences`, `/portfolios` CRUD, `/analyze`, `/optimize`).
+- `[x]` Implement SQLite schema, startup migrations, repositories, per-user isolation, idempotent prediction saving, and outcome maturation (`backend/app/db/repositories.py`).
+- `[x]` Build completed-bar market data, NYSE holiday calendar, and leak-free feature-engineering pipeline (`backend/app/services/feature_engineering.py`).
+- `[x]` Train and evaluate baseline direction models (`E0` Naive, `E1` Logistic Regression, `E2` Random Forest, `E3` XGBoost) on chronological splits (`ml/training/train_baselines.py` & `ml/evaluation/p1_baseline_report.md`).
+- `[x]` Integrate prediction serving, SQLite persistence, model status, and mobile rendering (`StockDetailScreen` & `InsightsScreen`).
+- `[x]` Implement backend portfolio risk analysis (returns, covariance, correlation matrix, diversification score) and connect `PortfolioScreen`.
+- `[x]` Implement constrained SciPy SLSQP portfolio optimization (`POST /portfolios/{id}/optimize`) with infeasibility checks and mobile comparison UI.
 
-**P1 progress:** 42% (5/12 complete, 2 in progress)
+**P1 progress:** 96% (11/12 complete, 1 awaiting physical Android phone check)
 
 ## P2 — Advanced AI
 
 - `[ ]` Add dated FinBERT sentiment with honest availability labeling.
 - `[ ]` Compare technical-only and combined models on identical chronological samples.
 - `[ ]` Add SHAP explanations and safe UI presentation.
-- `[ ]` Add prediction history and completed-outcome evaluation.
+- `[x]` Add prediction history and completed-outcome evaluation (implemented early in `repositories.py` & `/predictions/history`).
 - `[ ]` Add optional FAISS historical-experience retrieval.
 
-**P2 progress:** 0% (0/5 complete)
+**P2 progress:** 20% (1/5 complete)
 
 ## P3 — Adaptive Learning and Final Polish
 
