@@ -132,6 +132,33 @@ def test_labeled_dataset_drops_unlabeled_tail_and_nans():
     assert last_bar_session not in set(ds["session"])
 
 
+def test_labeled_dataset_drops_rows_with_missing_next_nyse_session():
+    frame = make_ohlcv_frame(90, seed=3)
+    missing_session = frame.index[70]
+    preceding_session = frame.index[69]
+    gapped = frame.drop(index=missing_session)
+
+    dataset = build_labeled_dataset({"AAPL": gapped})
+    labeled_sessions = {
+        pd.Timestamp(session).date().isoformat() for session in dataset["session"]
+    }
+
+    assert pd.Timestamp(preceding_session).date().isoformat() not in labeled_sessions
+    for row in dataset.itertuples():
+        expected_target = next_trading_session(
+            pd.Timestamp(row.session).date().isoformat()
+        )
+        assert pd.Timestamp(row.target_session).date().isoformat() == expected_target
+
+
+def test_labeled_dataset_rejects_duplicate_sessions():
+    frame = make_ohlcv_frame(70, seed=4)
+    duplicate = pd.concat([frame, frame.iloc[[-1]]])
+
+    with pytest.raises(ValueError, match="duplicate sessions"):
+        build_labeled_dataset({"AAPL": duplicate})
+
+
 def test_incomplete_feature_history_is_rejected_t06(client, stub_market_data):
     short_df = stub_market_data["SHORT"]
     with pytest.raises(InsufficientHistoryError):
@@ -155,8 +182,11 @@ def test_stock_analysis_is_side_effect_free_and_honest_t07_t16(client, stub_mark
     assert body["prediction"]["direction"] in ("UP", "DOWN")
     assert 0.0 <= body["prediction"]["probability_up"] <= 1.0
     assert body["prediction"]["calibrated"] is False
-    # T-16: optional P2 fields are explicitly null rather than fabricated
-    assert body["sentiment"] is None
+    # T-16: sentiment is explicitly unavailable rather than fabricated
+    assert body["sentiment"]["available"] is False
+    assert body["sentiment"]["status"] == "unavailable"
+    assert body["sentiment"]["label"] is None
+    assert body["sentiment"]["score"] is None
     assert body["explanation"] is None
 
     # T-07: GET analysis twice creates zero saved predictions

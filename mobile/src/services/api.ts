@@ -18,6 +18,7 @@ import {
   StockBar,
   StockHistory,
   StockSummary,
+  SentimentSummary,
   UserRole,
 } from '../types/finpilot';
 import { COMPANY_LOOKUP } from '../data/sampleData';
@@ -425,13 +426,7 @@ export async function fetchStockAnalysis(
       macd_signal: number | null;
       volatility_20d: number | null;
     };
-    sentiment: null | {
-      available?: boolean;
-      label?: 'Bullish' | 'Neutral' | 'Bearish';
-      score?: number;
-      model?: string;
-      headlines?: StockAnalysis['sentiment']['headlines'];
-    };
+    sentiment: SentimentSummary | null;
     explanation: null | {
       available?: boolean;
       model_version?: string;
@@ -461,12 +456,18 @@ export async function fetchStockAnalysis(
       model_version: raw.explanation?.model_version ?? raw.prediction.model_version,
       drivers: raw.explanation?.drivers ?? [],
     },
-    sentiment: {
-      available: Boolean(raw.sentiment?.available),
-      label: raw.sentiment?.label,
-      score: raw.sentiment?.score,
-      model: raw.sentiment?.model,
-      headlines: raw.sentiment?.headlines ?? [],
+    sentiment: raw.sentiment ?? {
+      available: false,
+      status: 'unavailable',
+      reason: 'source_unavailable',
+      label: null,
+      score: null,
+      headline_count: 0,
+      model: null,
+      model_revision: null,
+      as_of_session: raw.as_of_session,
+      retrieved_at: null,
+      headlines: [],
     },
   };
 }

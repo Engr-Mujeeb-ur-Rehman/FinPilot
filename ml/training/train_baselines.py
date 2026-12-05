@@ -12,6 +12,7 @@ chronological test window remains untouched until reporting.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -71,6 +72,12 @@ REPORT_MD_PATH = EVALUATION_DIR / "p1_baseline_report.md"
 MANIFEST_JSON_PATH = DATASET_DIR / "p1_training_manifest.json"
 
 ROUND_TRIP_COST = 0.001  # 10 bps transaction cost assumption for educational backtest
+XGB_CV_AUC_WEIGHT = 0.5
+XGB_CV_F1_WEIGHT = 0.5
+VALIDATION_AUC_WEIGHT = 0.55
+VALIDATION_F1_WEIGHT = 0.45
+BOTH_CLASSES_BONUS = 0.05
+SINGLE_CLASS_PENALTY = -0.10
 
 
 def _build_xgb_candidates() -> list[tuple[str, Any]]:
@@ -115,15 +122,34 @@ def _build_xgb_candidates() -> list[tuple[str, Any]]:
         ]
 
 
-def _select_xgb_via_walk_forward(X_train: np.ndarray, y_train: np.ndarray) -> tuple[str, Any, float]:
-    tscv = TimeSeriesSplit(n_splits=4)
+def _date_grouped_time_series_splits(
+    sessions: pd.Series,
+    n_splits: int = 4,
+) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    session_dates = sessions.map(lambda value: pd.Timestamp(value).date().isoformat()).to_numpy()
+    unique_dates = np.array(sorted(pd.unique(session_dates)))
+    if n_splits < 2 or len(unique_dates) <= n_splits:
+        raise ValueError("date-grouped time-series splits require more dates than folds")
+
+    splitter = TimeSeriesSplit(n_splits=n_splits)
+    for train_date_indices, validation_date_indices in splitter.split(unique_dates):
+        train_dates = unique_dates[train_date_indices]
+        validation_dates = unique_dates[validation_date_indices]
+        train_indices = np.flatnonzero(np.isin(session_dates, train_dates))
+        validation_indices = np.flatnonzero(np.isin(session_dates, validation_dates))
+        yield train_indices, validation_indices
+
+
+def _select_xgb_via_walk_forward(train_df: pd.DataFrame) -> tuple[str, Any, float]:
+    X_train = train_df[list(MODEL_FEATURE_COLUMNS)].to_numpy(dtype=float)
+    y_train = train_df["target_up"].to_numpy(dtype=int)
     best_tag = ""
     best_score = -1.0
     best_estimator: Any = None
 
     for tag, proto in _build_xgb_candidates():
         fold_scores: list[float] = []
-        for tr_idx, val_idx in tscv.split(X_train):
+        for tr_idx, val_idx in _date_grouped_time_series_splits(train_df["session"]):
             if len(np.unique(y_train[tr_idx])) < 2 or len(np.unique(y_train[val_idx])) < 2:
                 continue
             est = clone(proto)
@@ -132,7 +158,7 @@ def _select_xgb_via_walk_forward(X_train: np.ndarray, y_train: np.ndarray) -> tu
             preds = (probs >= 0.5).astype(int)
             auc = float(roc_auc_score(y_train[val_idx], probs))
             f1 = float(f1_score(y_train[val_idx], preds, zero_division=0))
-            fold_scores.append(0.5 * auc + 0.5 * f1)
+            fold_scores.append(XGB_CV_AUC_WEIGHT * auc + XGB_CV_F1_WEIGHT * f1)
 
         mean_score = float(np.mean(fold_scores)) if fold_scores else 0.5
         if mean_score > best_score:
@@ -165,7 +191,7 @@ def _evaluate_split(
     )
     cm = confusion_matrix(y, preds, labels=[0, 1]).tolist()
 
-    # Educational equal-weight daily signal backtest with transaction cost on position changes
+    # Invest equally across UP signals for one session, or stay in cash; charge a round-trip fee.
     work = split_df[["session", "ticker", "next_return"]].copy()
     work["signal"] = preds
     daily_parts: list[float] = []
@@ -175,7 +201,7 @@ def _evaluate_split(
             daily_parts.append(0.0)
         else:
             gross = float(active["next_return"].mean())
-            daily_parts.append(gross - ROUND_TRIP_COST * (len(active) / max(len(grp), 1)))
+            daily_parts.append(gross - ROUND_TRIP_COST)
 
     equity = np.cumprod(1.0 + np.array(daily_parts, dtype=float))
     cum_return = float(equity[-1] - 1.0) if len(equity) > 0 else 0.0
@@ -212,6 +238,19 @@ def chronological_date_split(dataset: pd.DataFrame) -> tuple[pd.DataFrame, pd.Da
     val_df = dataset[(dataset["session"] > train_cut) & (dataset["session"] <= val_cut)].copy()
     test_df = dataset[dataset["session"] > val_cut].copy()
     return train_df, val_df, test_df
+
+
+def _final_validation_selection_score(
+    roc_auc: float,
+    f1: float,
+    predicts_both_classes: bool,
+) -> float:
+    class_adjustment = BOTH_CLASSES_BONUS if predicts_both_classes else SINGLE_CLASS_PENALTY
+    return (
+        VALIDATION_AUC_WEIGHT * roc_auc
+        + VALIDATION_F1_WEIGHT * f1
+        + class_adjustment
+    )
 
 
 def sync_models_to_database(report: dict[str, Any], connection: sqlite3.Connection | None = None) -> None:
@@ -312,6 +351,11 @@ def _write_markdown_report(report: dict[str, Any]) -> str:
         f"- **Ticker universe:** `{', '.join(report['tickers'])}`",
         f"- **Feature schema:** `{report['feature_schema_version']}` ({len(report['feature_columns'])} features)",
         f"- **Price policy:** `yfinance` daily completed bars (`auto_adjust=True`)",
+        f"- **Target:** `{report['target_definition']}`",
+        f"- **Selection policy:** XGBoost candidate tuning uses {report['selection_policy']['xgb_cv']}; "
+        f"final model selection uses {report['selection_policy']['final_validation']}. "
+        "The held-out test split is not used for selection.",
+        f"- **Backtest assumption:** `{report['backtest_policy']}`",
         f"- **Chronological splits:** Train `{report['splits']['train']['start']} → {report['splits']['train']['end']}` "
         f"({report['splits']['train']['rows']} rows) | Validation `{report['splits']['validation']['start']} → "
         f"{report['splits']['validation']['end']}` ({report['splits']['validation']['rows']} rows) | "
@@ -353,7 +397,7 @@ def _write_markdown_report(report: dict[str, Any]) -> str:
             "",
             "- Daily equity direction has a low signal-to-noise ratio; near-50% accuracy is normal and reported without cherry-picking.",
             "- Probabilities are **uncalibrated** model scores (`calibrated: false`) and must not be presented as guaranteed win rates.",
-            "- Selection used validation performance only (`0.5 * ROC-AUC + 0.5 * F1` with minority-class recall guard) so the test window stays unbiased.",
+            "- Model selection used validation data only; the held-out test window remains reserved for final reporting.",
             "",
         ]
     )
@@ -406,7 +450,7 @@ def train_and_evaluate(
     e2.fit(X_train, y_train)
 
     # E3: XGBoost tuned via walk-forward TimeSeriesSplit on train
-    xgb_tag, e3, xgb_cv_score = _select_xgb_via_walk_forward(X_train, y_train)
+    xgb_tag, e3, xgb_cv_score = _select_xgb_via_walk_forward(train_df)
 
     candidates: list[tuple[str, str, str, Any, str]] = [
         ("E0", "Naive Always-UP Benchmark", "naive-up-v1", e0, "Constant UP baseline"),
@@ -428,8 +472,10 @@ def train_and_evaluate(
         # Composite validation score; penalize degenerate single-class predictors
         preds_val = (est.predict_proba(val_df[list(MODEL_FEATURE_COLUMNS)].to_numpy(dtype=float))[:, 1] >= 0.5).astype(int)
         both_classes_predicted = int(len(np.unique(preds_val)) == 2)
-        selection_score = (
-            0.55 * val_m["roc_auc"] + 0.45 * val_m["f1"] + (0.05 if both_classes_predicted else -0.10)
+        selection_score = _final_validation_selection_score(
+            val_m["roc_auc"],
+            val_m["f1"],
+            bool(both_classes_predicted),
         )
         experiments.append(
             {
@@ -472,6 +518,25 @@ def train_and_evaluate(
         "price_adjustment": "yfinance auto_adjust=True (completed daily bars)",
         "feature_schema_version": FEATURE_SCHEMA_VERSION,
         "feature_columns": list(MODEL_FEATURE_COLUMNS),
+        "target_definition": (
+            "UP if the next expected NYSE session close is higher; otherwise non-UP (flat or down)."
+        ),
+        "selection_policy": {
+            "xgb_cv": (
+                f"4-fold date-grouped expanding TimeSeriesSplit; "
+                f"{XGB_CV_AUC_WEIGHT:.2f}*ROC-AUC + {XGB_CV_F1_WEIGHT:.2f}*F1"
+            ),
+            "final_validation": (
+                f"{VALIDATION_AUC_WEIGHT:.2f}*ROC-AUC + {VALIDATION_F1_WEIGHT:.2f}*F1 "
+                f"+ {BOTH_CLASSES_BONUS:.2f} when both classes are predicted, "
+                f"otherwise {SINGLE_CLASS_PENALTY:.2f}"
+            ),
+            "held_out_test_used_for_selection": False,
+        },
+        "backtest_policy": (
+            "Equal-weight across UP signals for one session, cash when no signals, "
+            "0.10% round-trip cost per active session."
+        ),
         "dataset_rows": int(len(dataset)),
         "dataset_checksum": checksum,
         "splits": {
@@ -525,6 +590,9 @@ def train_and_evaluate(
                     "price_adjustment": report["price_adjustment"],
                     "feature_schema_version": FEATURE_SCHEMA_VERSION,
                     "feature_columns": list(MODEL_FEATURE_COLUMNS),
+                    "target_definition": report["target_definition"],
+                    "selection_policy": report["selection_policy"],
+                    "backtest_policy": report["backtest_policy"],
                     "dataset_rows": report["dataset_rows"],
                     "dataset_checksum": checksum,
                     "splits": report["splits"],

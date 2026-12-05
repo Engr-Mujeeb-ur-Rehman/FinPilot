@@ -355,7 +355,7 @@ Update this assertion for the Phase 12 explicit unavailable representation while
 Use the existing FastAPI `TestClient`, synthetic OHLCV fixture, and monkeypatch style. Add deterministic fake-provider/fake-classifier tests for:
 - positive, negative, and neutral labels,
 - probability range and sum,
-- pre-cutoff inclusion and equal/after-cutoff exclusion,
+- before/at-cutoff inclusion and after-cutoff exclusion,
 - timezone normalization,
 - unavailable provider/model/no-valid-headline fallback,
 - core analysis success while sentiment is unavailable.

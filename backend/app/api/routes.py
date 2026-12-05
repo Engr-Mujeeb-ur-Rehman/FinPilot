@@ -95,7 +95,10 @@ def _compute_stock_analysis(ticker: str, as_of_session: str | None = None) -> tu
     try:
         sentiment = get_stock_sentiment(symbol, resolved_session)
     except SentimentUnavailableError:
-        sentiment = unavailable_sentiment("service_unavailable")
+        sentiment = unavailable_sentiment(
+            "service_unavailable",
+            as_of_session=resolved_session,
+        )
 
     response = StockAnalysisResponse(
         ticker=symbol,

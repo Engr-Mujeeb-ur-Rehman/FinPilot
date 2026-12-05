@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime
+import math
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class HealthResponse(BaseModel):
@@ -113,6 +115,105 @@ class TechnicalBlock(BaseModel):
     volume_ratio_20d: float | None = None
 
 
+SentimentLabel = Literal["Bullish", "Neutral", "Bearish"]
+SentimentUnavailableReason = Literal[
+    "not_configured",
+    "source_unavailable",
+    "model_unavailable",
+    "no_valid_headlines",
+    "service_unavailable",
+    "sample_data",
+]
+
+
+class SentimentProbabilities(BaseModel):
+    positive: float = Field(ge=0, le=1)
+    neutral: float = Field(ge=0, le=1)
+    negative: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def probabilities_sum_to_one(self) -> SentimentProbabilities:
+        if not math.isclose(
+            self.positive + self.neutral + self.negative,
+            1.0,
+            rel_tol=0.0,
+            abs_tol=0.001,
+        ):
+            raise ValueError("sentiment probabilities must sum to 1")
+        return self
+
+
+class SentimentHeadlineResponse(BaseModel):
+    provider_id: str | None = None
+    title: str = Field(min_length=1, max_length=512)
+    source: str = Field(min_length=1)
+    url: str | None = None
+    ticker: str = Field(pattern=r"^[A-Z]{1,5}$")
+    published_at: datetime
+    label: SentimentLabel
+    probabilities: SentimentProbabilities
+
+    @field_validator("published_at")
+    @classmethod
+    def publication_time_must_be_timezone_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("published_at must include a timezone")
+        return value
+
+
+class SentimentSummary(BaseModel):
+    available: bool
+    status: Literal["available", "unavailable"]
+    reason: SentimentUnavailableReason | None = None
+    label: SentimentLabel | None = None
+    score: float | None = Field(default=None, ge=-1, le=1)
+    headline_count: int = Field(ge=0, le=20)
+    model: str | None = None
+    model_revision: str | None = None
+    as_of_session: str | None = None
+    retrieved_at: datetime | None = None
+    headlines: list[SentimentHeadlineResponse] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def validate_availability_state(self) -> SentimentSummary:
+        if self.available != (self.status == "available"):
+            raise ValueError("available and status must agree")
+
+        if self.available:
+            if (
+                self.reason is not None
+                or self.label is None
+                or self.score is None
+                or self.headline_count == 0
+                or self.headline_count != len(self.headlines)
+                or self.model is None
+                or self.model_revision is None
+                or self.as_of_session is None
+                or self.retrieved_at is None
+            ):
+                raise ValueError("available sentiment requires complete model and headline provenance")
+            return self
+
+        if (
+            self.reason is None
+            or self.label is not None
+            or self.score is not None
+            or self.headline_count != 0
+            or self.headlines
+        ):
+            raise ValueError("unavailable sentiment must not include a label, score, or headlines")
+        return self
+
+    @field_validator("retrieved_at")
+    @classmethod
+    def retrieval_time_must_be_timezone_aware(
+        cls, value: datetime | None
+    ) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("retrieved_at must include a timezone")
+        return value
+
+
 class StockAnalysisResponse(BaseModel):
     ticker: str
     as_of_session: str
@@ -125,7 +226,7 @@ class StockAnalysisResponse(BaseModel):
     currency: str
     prediction: PredictionBlock
     technical: TechnicalBlock
-    sentiment: dict | None = None
+    sentiment: SentimentSummary
     explanation: dict | None = None
     retrieved_at: str
 

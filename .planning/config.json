@@ -8,6 +8,7 @@
     "executionMode": "solo",
     "requirePhaseSignoff": true,
     "requireTestsBeforeCompletion": true,
-    "sharedPhaseReview": true
+    "sharedPhaseReview": true,
+    "_auto_chain_active": false
   }
 }

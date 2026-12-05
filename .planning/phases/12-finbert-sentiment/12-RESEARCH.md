@@ -4,6 +4,8 @@
 **Domain:** Dated financial-headline ingestion, local transformer inference, sentiment API/UI  
 **Confidence:** MEDIUM — repo boundaries and model semantics are documented; headline availability, licensing, runtime cost, and two package legitimacy gates remain unresolved.
 
+> **Decision supersession (2026-12-05):** This research records a strict-before cutoff as an initial conservative proposal. The owner later approved an inclusive official-close boundary (`published_at <= cutoff`) with no settlement buffer; see `12-DECISIONS.md`. The decision record governs implementation.
+
 ## User Constraints
 
 - Scope is Phase 12 only. Do not modify `ROADMAP.md`, `STATE.md`, source code, or configuration; create only this research artifact.

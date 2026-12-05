@@ -9,7 +9,7 @@
 
 - Prices include `currency`, `source`, `as_of_session` and `retrieved_at`; do **not** claim live quote.
 - `probability_up` (0..1) is a model probability **estimate**; if not calibrated, set `calibrated: false` and label it honestly.
-- Optional sentiment/SHAP is `null` or `available: false` instead of made-up values.
+- Sentiment must be an explicit typed available/unavailable result; SHAP may be `null` or unavailable instead of made-up values.
 - `GET` endpoints must not create persisted prediction records. `POST /predictions` saves a prediction.
 - API changes require updating this document, TypeScript interfaces and both reviewers' approval.
 
@@ -94,13 +94,25 @@ All routes above are **design contracts, not implemented endpoints**.
     "model_score_label": "Uncalibrated model probability estimate"
   },
   "technical": {"rsi_14": 54.2, "macd": 0.3},
-  "sentiment": null,
+  "sentiment": {
+    "available": false,
+    "status": "unavailable",
+    "reason": "source_unavailable",
+    "label": null,
+    "score": null,
+    "headline_count": 0,
+    "model": null,
+    "model_revision": null,
+    "as_of_session": "2026-10-16",
+    "retrieved_at": null,
+    "headlines": []
+  },
   "explanation": null,
   "retrieved_at": "2026-10-19T10:00:00Z"
 }
 ```
 
-`sentiment: null`/`explanation: null` are valid until P2 integrations. `target_session` must be calculated using the exchange's next available trading session, **not a simple calendar-day increment**.
+Sentiment always includes an explicit status and controlled reason. When unavailable, it has no aggregate label or score and contains no headlines. When available, it includes the model revision, point-in-time session, retrieval time, and per-headline publisher/ticker/time provenance with positive, neutral, and negative probabilities. Sentiment values describe headline tone, not stock-move probabilities. `explanation: null` remains valid until the SHAP integration. `target_session` must be calculated using the exchange's next available trading session, **not a simple calendar-day increment**.
 
 ### 3.4 `POST /predictions`
 

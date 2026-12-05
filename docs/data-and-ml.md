@@ -7,7 +7,7 @@
 - Universe for student MVP: start with a small set of US-listed symbols (e.g., AAPL, MSFT, NVDA, GOOGL, AMZN). Confirm whether ticker adjustments, corporate actions and trading calendars can be handled consistently.
 - Granularity: **daily completed trading-session bars**, not intraday ticks.
 - Features at session `t`: only information available at or before the last **completed** close of `t`.
-- Label for session `t`: `y_t = 1` if comparable closing price at **next available trading session** `t+1` is greater than at `t`; otherwise `0`.
+- Label for session `t`: `y_t = 1` if comparable closing price at the **next expected NYSE session** `t+1` is greater than at `t`; otherwise `0` (flat or down). Rows spanning a missing expected session are excluded.
 - Predictions are statements about **direction**, not exact prices or guaranteed returns.
 - Use adjusted comparable close consistently (train and serve) and document corporate-action handling. Decide on `auto_adjust` explicitly and never mix unadjusted training with adjusted inference.
 

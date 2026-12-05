@@ -26,17 +26,29 @@ class SentimentUnavailableError(Exception):
     """Raised when an optional sentiment source or classifier cannot be used."""
 
 
-def unavailable_sentiment(reason: str = "not_configured") -> dict[str, object]:
+def unavailable_sentiment(
+    reason: str = "source_unavailable",
+    *,
+    as_of_session: str | None = None,
+) -> dict[str, object]:
     return {
         "available": False,
+        "status": "unavailable",
         "reason": reason,
+        "label": None,
+        "score": None,
+        "headline_count": 0,
+        "model": None,
+        "model_revision": None,
+        "as_of_session": as_of_session,
+        "retrieved_at": None,
         "headlines": [],
     }
 
 
 def get_stock_sentiment(ticker: str, as_of_session: str) -> dict[str, object]:
-    del ticker, as_of_session
-    return unavailable_sentiment()
+    del ticker
+    return unavailable_sentiment(as_of_session=as_of_session)
 
 
 def _plain_text(value: object) -> str:
@@ -87,7 +99,7 @@ def normalize_headlines(
         title = _plain_text(headline.get("title"))[:max_title_chars].strip()
         source = _plain_text(headline.get("source"))
         published_at = _aware_datetime(headline.get("published_at"))
-        if not title or not source or published_at is None or published_at >= cutoff_utc:
+        if not title or not source or published_at is None or published_at > cutoff_utc:
             continue
 
         provider_id = _plain_text(headline.get("provider_id")) or None

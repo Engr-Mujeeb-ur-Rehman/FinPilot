@@ -43,7 +43,13 @@ import {
   TABULAR_NUMS,
   TYPOGRAPHY,
 } from '../theme/tokens';
-import { HistoryPeriod, IndicatorKey, StockAnalysis, StockBar } from '../types/finpilot';
+import {
+  HistoryPeriod,
+  IndicatorKey,
+  SentimentUnavailableReason,
+  StockAnalysis,
+  StockBar,
+} from '../types/finpilot';
 import {
   computeAssetRiskStats,
   computeEMA,
@@ -70,6 +76,23 @@ const INDICATORS: { key: IndicatorKey; label: string }[] = [
   { key: 'RSI', label: 'RSI (14)' },
   { key: 'MACD', label: 'MACD' },
 ];
+
+function getSentimentUnavailableMessage(reason: SentimentUnavailableReason | null): string {
+  switch (reason) {
+    case 'sample_data':
+      return 'Sample market data only; no real news or FinBERT sentiment is available.';
+    case 'model_unavailable':
+      return 'The sentiment model is unavailable. Technical analysis is still available.';
+    case 'no_valid_headlines':
+      return 'No eligible, dated headlines are available for this session.';
+    case 'service_unavailable':
+      return 'The sentiment service is temporarily unavailable. Technical analysis is still available.';
+    case 'not_configured':
+    case 'source_unavailable':
+    default:
+      return 'No approved news source is configured; sentiment is unavailable. Technical baseline only.';
+  }
+}
 
 export function StockDetailScreen({ route }: Props) {
   const ticker = route.params.ticker.trim().toUpperCase();
@@ -885,11 +908,11 @@ export function StockDetailScreen({ route }: Props) {
                           ? 'trending-down'
                           : 'minus'
                     }
-                    label={`${analysis.sentiment.label} (${analysis.sentiment.score !== undefined ? (analysis.sentiment.score >= 0 ? '+' : '') + analysis.sentiment.score.toFixed(2) : '0.00'})`}
+                    label={`${analysis.sentiment.label} (${analysis.sentiment.score === null ? 'n/a' : (analysis.sentiment.score >= 0 ? '+' : '') + analysis.sentiment.score.toFixed(2)})`}
                     tabular
                   />
                 ) : (
-                  <Badge variant="neutral" icon="file-text" label="Baseline Only" />
+                  <Badge variant="neutral" icon="file-text" label="Sentiment Unavailable" />
                 )}
               </View>
 
@@ -902,14 +925,21 @@ export function StockDetailScreen({ route }: Props) {
                 >
                   <Feather name="file-text" size={16} color={colors.textMuted} />
                   <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary, flex: 1 }]}>
-                    No dated headlines available for this session — technical baseline only.
+                    {getSentimentUnavailableMessage(analysis.sentiment.reason)}
                   </Text>
                 </View>
               ) : (
                 <View style={styles.headlinesList}>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
+                    {analysis.sentiment.headline_count} dated headlines · {analysis.sentiment.model}{' '}
+                    {analysis.sentiment.model_revision} · as of {analysis.sentiment.as_of_session}
+                  </Text>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
+                    Sentiment describes headline tone, not the probability of a stock-price move.
+                  </Text>
                   {analysis.sentiment.headlines.map((headline, idx) => (
                     <View
-                      key={headline.id}
+                      key={headline.provider_id ?? `${headline.ticker}-${headline.published_at}-${idx}`}
                       style={[
                         styles.headlineRow,
                         idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
@@ -930,21 +960,26 @@ export function StockDetailScreen({ route }: Props) {
                         </Text>
                         <Badge
                           variant={
-                            headline.sentiment === 'Bullish'
+                            headline.label === 'Bullish'
                               ? 'low'
-                              : headline.sentiment === 'Bearish'
+                              : headline.label === 'Bearish'
                                 ? 'high'
                                 : 'neutral'
                           }
                           icon={
-                            headline.sentiment === 'Bullish'
+                            headline.label === 'Bullish'
                               ? 'arrow-up'
-                              : headline.sentiment === 'Bearish'
+                              : headline.label === 'Bearish'
                                 ? 'arrow-down'
                                 : 'minus'
                           }
-                          label={headline.sentiment}
+                          label={headline.label}
                         />
+                        <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
+                          Positive {headline.probabilities.positive.toFixed(2)} · Neutral{' '}
+                          {headline.probabilities.neutral.toFixed(2)} · Negative{' '}
+                          {headline.probabilities.negative.toFixed(2)}
+                        </Text>
                       </View>
                     </View>
                   ))}
