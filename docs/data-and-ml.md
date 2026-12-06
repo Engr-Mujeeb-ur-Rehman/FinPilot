@@ -112,6 +112,30 @@ Record for each run: ticker universe, date interval, timezone/exchange, provider
 
 - Store **model-produced** `as_of`, close, target session, feature snapshot, probability, version. Keep them immutable.
 - Label once the subsequent completed session is available, using the same pricing convention.
+
+- ## 10. Understanding the ML Pipeline
+
+The machine-learning workflow is designed to use historical stock-market data to predict the direction of the next available trading session.
+
+### Pipeline stages
+
+1. **Data collection:** Historical daily stock data is collected from the selected data provider.
+2. **Preprocessing:** The data is checked and prepared for feature calculation.
+3. **Feature engineering:** Technical indicators such as RSI, moving averages, MACD, and volatility measures are used as model inputs.
+4. **Target generation:** The target represents whether the next available trading session's closing price is higher than the current session's closing price.
+5. **Model training:** Baseline and machine-learning models are compared.
+6. **Evaluation:** Models are evaluated using chronological validation and classification metrics.
+7. **Prediction:** The trained model can generate a directional prediction using the required input features.
+
+### Important evaluation considerations
+
+- Training and testing data should be separated chronologically.
+- Future information must not be included in historical input features.
+- Scalers and preprocessing steps must be fitted using training data only.
+- Model performance should be compared against a simple baseline.
+- Results should be reported honestly, including cases where a model does not outperform the baseline.
+
+This workflow helps maintain consistency and reduces the risk of data leakage during model development.
 - Trigger candidate training after **configurable** minimum new labeled observations and/or performance warning; 30 days is an example, not universal threshold.
 - Candidate must be tested on newer *held-out* chronological windows, compared to current model on the **same** samples and strategy assumptions.
 - Define objective promotion criteria before running candidates; archive all versions and allow rollback.
