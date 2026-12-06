@@ -98,7 +98,7 @@ export function computeEMA(closes: number[], period = 12): (number | null)[] {
 
 export function computeRSI(closes: number[], period = 14): (number | null)[] {
   const result: (number | null)[] = new Array(closes.length).fill(null);
-  if (closes.length <= period) return result;
+  if (!Number.isInteger(period) || period <= 0 || closes.length <= period) return result;
 
   let gains = 0;
   let losses = 0;
