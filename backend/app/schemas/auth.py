@@ -67,3 +67,10 @@ class AdminStats(BaseModel):
     total_holdings: int
     total_predictions: int
     generated_at: str
+
+class LoginEvent(BaseModel):
+    id: int
+    user_id: int | None
+    email: str
+    outcome: Literal["success", "failed", "blocked", "disabled"]
+    created_at: str

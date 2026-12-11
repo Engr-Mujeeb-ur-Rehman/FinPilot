@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app.core.security import hash_password
@@ -184,6 +184,8 @@ def initialize_database() -> None:
         connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
         _migrate_users(connection)
         now = utc_now()
+        retention_cutoff = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat()
+        connection.execute("DELETE FROM login_events WHERE created_at < ?", (retention_cutoff,))
         _ensure_baseline_model(connection, now)
         _ensure_demo_user(connection, now)
         _ensure_admin_user(connection, now)

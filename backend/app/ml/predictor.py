@@ -225,3 +225,69 @@ def predict_direction(feature_snapshot: dict[str, float]) -> PredictionScore:
             else "Uncalibrated model probability estimate"
         ),
     )
+
+
+_FEATURE_LABELS = {
+    "return_1d": "1-session return",
+    "return_5d": "5-session return",
+    "momentum_10d": "10-session momentum",
+    "close_to_sma_10": "Price vs 10-session average",
+    "close_to_sma_20": "Price vs 20-session average",
+    "close_to_sma_50": "Price vs 50-session average",
+    "ema_spread_ratio": "EMA spread",
+    "rsi_14_scaled": "RSI (14)",
+    "macd_ratio": "MACD",
+    "macd_hist_ratio": "MACD histogram",
+    "volatility_20d": "20-session volatility",
+    "bb_width_20d": "Bollinger band width",
+    "bb_position": "Bollinger band position",
+    "volume_change_1d": "1-session volume change",
+    "volume_ratio_20d": "20-session volume ratio",
+}
+
+
+def explain_direction(feature_snapshot: dict[str, float]) -> dict[str, Any] | None:
+    """Return native Tree SHAP contributions for the active XGBoost binary model.
+
+    Values are additive in log-odds space. They explain the model score, not
+    causation, and must not be interpreted as probability-point changes.
+    """
+    bundle = load_active_bundle()
+    estimator = bundle["estimator"]
+    if not hasattr(estimator, "get_booster"):
+        return None
+    columns: list[str] = list(bundle.get("feature_columns", MODEL_FEATURE_COLUMNS))
+    x_vec = np.array([[float(feature_snapshot[col]) for col in columns]], dtype=float)
+    if not np.isfinite(x_vec).all():
+        return None
+    try:
+        import xgboost as xgb
+    except ImportError:
+        return None
+    try:
+        contributions = estimator.get_booster().predict(
+            xgb.DMatrix(x_vec), pred_contribs=True, validate_features=False
+        )[0]
+    except (AttributeError, ValueError, xgb.core.XGBoostError):
+        return None
+    if len(contributions) != len(columns) + 1 or not np.isfinite(contributions).all():
+        return None
+    drivers = sorted(
+        (
+            {
+                "feature": feature,
+                "label": _FEATURE_LABELS.get(feature, feature.replace("_", " ").capitalize()),
+                "contribution": round(float(value), 4),
+            }
+            for feature, value in zip(columns, contributions[:-1])
+        ),
+        key=lambda driver: abs(driver["contribution"]),
+        reverse=True,
+    )[:5]
+    return {
+        "available": True,
+        "model_version": str(bundle["model_version"]),
+        "unit": "log_odds",
+        "method": "xgboost_tree_shap",
+        "drivers": drivers,
+    }

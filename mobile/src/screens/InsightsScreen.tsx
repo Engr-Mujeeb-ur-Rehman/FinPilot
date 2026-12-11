@@ -1,3 +1,5 @@
+import {AtlasHeader,AtlasRow} from '../components/Atlas';
+import {Button} from '../components/ui';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,6 +34,7 @@ import {
 type OutcomeFilter = 'all' | 'resolved' | 'pending';
 
 export function InsightsScreen() {
+  const [atlasView,setAtlasView]=useState<'overview'|'evaluation'|'history'|'models'|'historical'>('overview');
   const { colors } = useTheme();
   const { hydrated, backendStatus, predictions, modelsStatus, testBackendConnection } =
     useAppData();
@@ -64,16 +67,10 @@ export function InsightsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.titleBlock}>
-          <Text style={[TYPOGRAPHY.screenTitle, { color: colors.textPrimary }]}>
-            Insights
-          </Text>
-          <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 2 }]}>
-            Model evaluation, resolved prediction outcomes & historical analogs
-          </Text>
-        </View>
-
-        <OfflineBanner
+<AtlasHeader title={atlasView==='overview'?'Insights':atlasView==='history'?'Prediction history':atlasView==='evaluation'?'Model evaluation':atlasView==='models'?'Model versions':'Historical cases'}/>
+ {atlasView!=='overview'&&<Button label="Back to insights" variant="secondary" onPress={()=>setAtlasView('overview')}/>}
+ {atlasView==='overview'&&<><Card style={{backgroundColor:colors.accentSoft,gap:8}}><Text style={[TYPOGRAPHY.body,{color:colors.textPrimary}]}>Learning from outcomes</Text><Text style={[TYPOGRAPHY.heroMetric,{color:colors.textPrimary}]}>{metrics.accuracy!==null?formatPercent(metrics.accuracy,1):'Awaiting results'}</Text><Text style={[TYPOGRAPHY.body,{color:colors.textSecondary}]}>{metrics.resolvedCount} resolved live predictions · {metrics.pendingCount} pending</Text></Card><Card><AtlasRow title="Prediction history" detail={predictions.length+' saved snapshots'} onPress={()=>setAtlasView('history')}/><AtlasRow title="Model evaluation" detail="Accuracy, F1 and holdout results" onPress={()=>setAtlasView('evaluation')}/><AtlasRow title="Model versions" detail="Promotion and calibration history" onPress={()=>setAtlasView('models')}/><AtlasRow title="Historical cases" detail="Illustrative historical comparisons" onPress={()=>setAtlasView('historical')}/></Card></>}
+         <OfflineBanner
           visible={backendStatus === 'offline'}
           onRetry={() => {
             testBackendConnection();
@@ -84,7 +81,7 @@ export function InsightsScreen() {
           <StateView kind="loading" skeletonCount={3} />
         ) : (
           <>
-            {/* 1. Evaluation Metrics Card */}
+{atlasView==='evaluation'&&<>{/* 1. Evaluation Metrics Card */}
             <Card>
               <SectionHeader
                 title="Evaluation Metrics"
@@ -181,7 +178,8 @@ export function InsightsScreen() {
               ) : null}
             </Card>
 
-            {/* 2. Prediction Outcome History */}
+</>}
+{atlasView==='history'&&<>{/* 2. Prediction Outcome History */}
             <View style={styles.sectionBlock}>
               <SectionHeader
                 title="Prediction Outcome History"
@@ -264,7 +262,8 @@ export function InsightsScreen() {
               )}
             </View>
 
-            {/* 3. Model Version & Promotion Log */}
+</>}
+{atlasView==='models'&&<>{/* 3. Model Version & Promotion Log */}
             <View style={styles.sectionBlock}>
               <SectionHeader
                 title="Model Version & Promotion Log"
@@ -339,7 +338,8 @@ export function InsightsScreen() {
               </Card>
             </View>
 
-            {/* 4. Similar Historical Cases (FAISS Nearest Neighbors) */}
+</>}
+{atlasView==='historical'&&<>{/* 4. Similar Historical Cases (FAISS Nearest Neighbors) */}
             <View style={styles.sectionBlock}>
               <SectionHeader
                 title="Similar Historical Cases"
@@ -392,7 +392,7 @@ export function InsightsScreen() {
                 })}
               </View>
             </View>
-          </>
+</>}          </>
         )}
 
         <DisclaimerBanner />

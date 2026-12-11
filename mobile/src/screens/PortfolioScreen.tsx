@@ -1,3 +1,5 @@
+import {AtlasRow} from '../components/Atlas';
+import {SegmentedControl,FormAlert} from '../components/ui';
 import { Feather } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -48,6 +50,8 @@ import {
 type Props = NativeStackScreenProps<PortfolioStackParamList, 'PortfolioHome'>;
 
 export function PortfolioScreen({ navigation }: Props) {
+  const [atlasView,setAtlasView]=useState<'holdings'|'diagnostics'|'comparison'>('holdings');
+  const [operationError,setOperationError]=useState<string|null>(null);
   const { colors } = useTheme();
   const {
     hydrated,
@@ -135,7 +139,9 @@ export function PortfolioScreen({ navigation }: Props) {
     try {
       const result = await runPortfolioOptimization();
       setOptimization(result);
-    } finally {
+      setAtlasView('comparison');
+      setOperationError(null);
+    } catch(e) {setOperationError(e instanceof Error?e.message:'Could not compare allocations. Please try again.');} finally {
       setOptimizing(false);
     }
   };
@@ -165,16 +171,11 @@ export function PortfolioScreen({ navigation }: Props) {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.titleBlock}>
-          <Text style={[TYPOGRAPHY.screenTitle, { color: colors.textPrimary }]}>
-            Portfolio Risk Analyzer
-          </Text>
-          <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 2 }]}>
-            Volatility diagnostics, concentration caps & constrained optimization
-          </Text>
-        </View>
-
-        <OfflineBanner
+<View style={{gap:8}}><Text style={[TYPOGRAPHY.body,{color:colors.textSecondary}]}>Total estimated value</Text><Text style={[TYPOGRAPHY.heroMetric,{color:colors.textPrimary}]}>{formatCurrency(portfolioRisk.total_estimated_value)}</Text><Text style={[TYPOGRAPHY.metadata,{color:colors.textSecondary}]}>{holdings.length} holdings · {portfolioRisk.data_status} · {portfolioRisk.as_of_session}</Text></View>
+ <SegmentedControl value={atlasView} onChange={setAtlasView} options={[{value:'holdings',label:'Holdings'},{value:'diagnostics',label:'Risk'},{value:'comparison',label:'Compare'}]}/>
+ {operationError&&<FormAlert variant="error" message={operationError}/>}
+ {atlasView==='holdings'&&holdings.length>0&&<Card>{holdings.map(holding=><AtlasRow key={holding.id} title={holding.ticker} detail={holding.quantity+' shares · Avg '+formatCurrency(holding.average_cost)} value={formatPercent(weightLookup[holding.ticker]?.weight??0,1)} onPress={()=>navigation.navigate('HoldingDetail',{holdingId:holding.id})}/>)}</Card>}
+         <OfflineBanner
           visible={backendStatus === 'offline'}
           onRetry={() => {
             testBackendConnection();
@@ -185,7 +186,7 @@ export function PortfolioScreen({ navigation }: Props) {
           <StateView kind="loading" skeletonCount={3} />
         ) : (
           <>
-            {/* 1. HERO: Portfolio Risk Summary & Diagnostics Card */}
+{atlasView==='diagnostics'&&<>{/* 1. HERO: Portfolio Risk Summary & Diagnostics Card */}
             <Card>
               <View style={styles.cardTopRow}>
                 <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
@@ -299,10 +300,10 @@ export function PortfolioScreen({ navigation }: Props) {
               </Card>
             ) : null}
 
-            {/* 2. Primary Action Row: Optimize Risk & Add Holding */}
+</>}            {/* 2. Primary Action Row: Optimize Risk & Add Holding */}
             <View style={styles.actionRow}>
               <Button
-                label="Optimize Portfolio"
+                label="Compare allocation"
                 icon="sliders"
                 variant="primary"
                 onPress={handleOptimize}
@@ -320,7 +321,7 @@ export function PortfolioScreen({ navigation }: Props) {
             </View>
 
             {/* 3. Before vs. After Risk Comparison Card */}
-            {optimization ? (
+            {atlasView==='comparison' && optimization ? (
               <Card>
                 <SectionHeader
                   title="Before vs. After Risk Comparison"
@@ -343,8 +344,7 @@ export function PortfolioScreen({ navigation }: Props) {
                     </Text>
                   </View>
                 ) : (
-                  <>
-                    {/* Two-column comparison table */}
+                  <>{/* Two-column comparison table */}
                     <View
                       style={[
                         styles.tableHeader,
@@ -524,110 +524,9 @@ export function PortfolioScreen({ navigation }: Props) {
               </Card>
             ) : null}
 
-            {/* 4. Holdings & Risk Weights List */}
-            <View style={styles.holdingsSection}>
-              <SectionHeader
-                title="Position Risk Breakdown"
-                subtitle="Weight exposure and standalone volatility per holding"
-                metadata={`${holdings.length} ${holdings.length === 1 ? 'asset' : 'assets'}`}
-              />
-
-              {holdings.length === 0 ? (
-                <StateView
-                  kind="empty"
-                  title="No holdings yet"
-                  message="Add your first equity or ETF position to analyze historical portfolio volatility and concentration."
-                  actionLabel="Add Holding"
-                  onAction={() => navigation.navigate('AddHolding')}
-                />
-              ) : (
-                holdings.map((holding) => {
-                  const stats = weightLookup[holding.ticker];
-                  const bars =
-                    barsCache[holding.ticker] ??
-                    SAMPLE_BARS_MAP[holding.ticker] ??
-                    generateSampleBars(holding.ticker, 90);
-                  const assetRisk = computeAssetRiskStats(bars);
-                  const isOverCap = stats ? stats.weight > weightCap : false;
-
-                  return (
-                    <Card key={holding.id} style={styles.holdingCard}>
-                      <View style={styles.holdingRow}>
-                        <View style={styles.holdingInfo}>
-                          <View style={styles.holdingTitleRow}>
-                            <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
-                              {holding.ticker}
-                            </Text>
-                            {stats ? (
-                              <Badge
-                                variant={isOverCap ? 'moderate' : 'neutral'}
-                                icon={isOverCap ? 'alert-triangle' : 'pie-chart'}
-                                label={`Wt ${formatPercent(stats.weight, 1)}`}
-                                tabular
-                              />
-                            ) : null}
-                            <Badge
-                              variant={assetRisk.riskTier}
-                              icon="activity"
-                              label={`Vol ${formatPercent(assetRisk.annualizedVolatility, 1)}`}
-                              tabular
-                            />
-                          </View>
-
-                          <Text
-                            style={[
-                              TYPOGRAPHY.metadata,
-                              TABULAR_NUMS,
-                              { color: colors.textSecondary, marginTop: 6 },
-                            ]}
-                          >
-                            {holding.quantity} shares · Avg cost {formatCurrency(holding.average_cost)}
-                            {stats ? ` · Est. ${formatCurrency(stats.marketValue)}` : ''}
-                          </Text>
-                        </View>
-
-                        <View style={styles.holdingActions}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Edit ${holding.ticker} holding`}
-                            onPress={() =>
-                              navigation.navigate('AddHolding', { holdingId: holding.id })
-                            }
-                            style={({ pressed }) => [
-                              styles.iconActionBtn,
-                              {
-                                backgroundColor: colors.surfaceSubtle,
-                                borderColor: colors.border,
-                                opacity: pressed ? 0.75 : 1,
-                              },
-                            ]}
-                          >
-                            <Feather name="edit-2" size={16} color={colors.textPrimary} />
-                          </Pressable>
-
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Delete ${holding.ticker} holding`}
-                            onPress={() => setConfirmDelete(holding)}
-                            style={({ pressed }) => [
-                              styles.iconActionBtn,
-                              {
-                                backgroundColor: colors.riskHighFill,
-                                borderColor: colors.border,
-                                opacity: pressed ? 0.75 : 1,
-                              },
-                            ]}
-                          >
-                            <Feather name="trash-2" size={16} color={colors.riskHighText} />
-                          </Pressable>
-                        </View>
-                      </View>
-                    </Card>
-                  );
-                })
-              )}
-            </View>
-          </>
+{atlasView==='comparison'&&!optimization&&<StateView kind="empty" title="Compare your allocation" message="Explore a long-only allocation based on historical covariance. This does not place trades."/>}
+ {holdings.length===0&&<StateView kind="empty" title="No holdings yet" message="Add your first holding to see your allocation and risk." actionLabel="Add holding" onAction={()=>navigation.navigate('AddHolding')}/>}
+           </>
         )}
 
         <DisclaimerBanner />

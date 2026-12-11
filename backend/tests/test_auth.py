@@ -85,6 +85,19 @@ def test_login_throttles_repeated_failures(client):
     assert blocked.json()["detail"]["code"] == "TOO_MANY_ATTEMPTS"
 
 
+def test_admin_can_review_login_activity(client):
+    register(client)
+    assert login(client, "ana@example.com", "WrongPass1").status_code == 401
+    assert login(client, "ana@example.com", "Secret123").status_code == 200
+    user_token = login(client, "demo@finpilot.local", "Demo@12345").json()["access_token"]
+    assert client.get("/api/v1/admin/login-events", headers=auth_header(user_token)).status_code == 403
+    admin_token = login(client, "admin@finpilot.local", "Admin@12345").json()["access_token"]
+    events = client.get("/api/v1/admin/login-events", headers=auth_header(admin_token))
+    assert events.status_code == 200
+    assert [(event["email"], event["outcome"]) for event in events.json() if event["email"] == "ana@example.com"][:2] == [("ana@example.com", "success"), ("ana@example.com", "failed")]
+    assert "password" not in events.json()[0]
+
+
 def test_change_password_and_other_sessions_revoked(client):
     first = register(client).json()["access_token"]
     second = login(client, "ana@example.com", "Secret123").json()["access_token"]

@@ -1,3 +1,4 @@
+import { Manrope_700Bold } from '@expo-google-fonts/manrope';
 import {
   Inter_400Regular,
   Inter_600SemiBold,
@@ -16,6 +17,7 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 function AppShell() {
   const { colors } = useTheme();
   const [fontsLoaded, fontError] = useFonts({
+    Manrope_700Bold,
     Inter_400Regular,
     Inter_600SemiBold,
     Inter_700Bold,

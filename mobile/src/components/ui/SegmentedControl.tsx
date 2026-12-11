@@ -30,7 +30,7 @@ export function SegmentedControl<T extends string>({
       style={[
         styles.track,
         {
-          backgroundColor: colors.surfaceSubtle,
+          backgroundColor: 'transparent',
           borderColor: colors.border,
         },
         style,
@@ -47,7 +47,7 @@ export function SegmentedControl<T extends string>({
             style={({ pressed }) => [
               styles.segment,
               active && {
-                backgroundColor: colors.surface,
+                backgroundColor: colors.accent,
                 borderColor: colors.border,
                 borderWidth: 1,
               },
@@ -55,11 +55,10 @@ export function SegmentedControl<T extends string>({
             ]}
           >
             <Text
-              numberOfLines={1}
               style={[
                 styles.label,
                 {
-                  color: active ? colors.textPrimary : colors.textSecondary,
+                  color: active ? colors.onAccent : colors.textSecondary,
                   fontFamily: active ? FONT_FAMILIES.semiBold : FONT_FAMILIES.regular,
                   fontWeight: active ? '600' : '400',
                 },
@@ -78,14 +77,15 @@ const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
     borderRadius: RADII.control,
-    borderWidth: 1,
-    padding: 3,
+    borderWidth: 0,
+    gap: 6,
+    padding: 0,
     minHeight: MIN_TOUCH_TARGET + 4,
   },
   segment: {
     flex: 1,
-    minHeight: MIN_TOUCH_TARGET - 2,
-    borderRadius: RADII.control - 2,
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,

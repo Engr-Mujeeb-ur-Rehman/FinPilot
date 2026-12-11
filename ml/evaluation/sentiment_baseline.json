@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-12-11T19:16:17.364535+00:00",
+  "source_file": "FinancialPhraseBank-v1.0.zip",
+  "source_sha256": "0e1a06c4900fdae46091d031068601e3773ba067c7cecb5b0da1dcba5ce989a6",
+  "purpose": "financial text sentiment classification; not stock direction prediction",
+  "rows": 4836,
+  "class_counts": {
+    "neutral": 2871,
+    "positive": 1361,
+    "negative": 604
+  },
+  "splits": {
+    "train": 3385,
+    "validation": 725,
+    "test": 726
+  },
+  "baseline_validation_macro_f1": 0.248558246828143,
+  "model_validation_macro_f1": 0.68653716042247,
+  "selected": true,
+  "test_accuracy": 0.7630853994490359,
+  "test_macro_f1": 0.7393371729322457,
+  "test_baseline_macro_f1": 0.24834341688274272
+}

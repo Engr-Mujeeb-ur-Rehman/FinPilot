@@ -1,3 +1,4 @@
+import {AtlasRow} from '../components/Atlas';
 import { Feather } from '@expo/vector-icons';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
@@ -55,6 +56,7 @@ const RISK_DESCRIPTIONS: Record<RiskTolerance, string> = {
 
 export function ProfileScreen() {
   const navigation = useNavigation<ProfileNav>();
+  const [section,setSection]=useState<'account'|'preferences'|'risk'|'connection'|'about'>('account');
   const { colors, mode, resolvedTheme, setMode } = useTheme();
   const {
     apiBaseUrl,
@@ -192,125 +194,23 @@ export function ProfileScreen() {
         : { variant: 'moderate' as const, icon: 'wifi-off' as const, label: '● Offline' };
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
-      <ScrollView
+    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}><ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.titleBlock}>
-          <Text style={[TYPOGRAPHY.screenTitle, { color: colors.textPrimary }]}>
-            Account & Settings
-          </Text>
-          <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 2 }]}>
-            Signed-in identity, security, risk profile & backend connection
-          </Text>
-        </View>
-
+{section!=='account'&&<><Button label="Back to account" variant="secondary" onPress={()=>setSection('account')}/><Text style={[TYPOGRAPHY.screenTitle,{color:colors.textPrimary}]}>{section==='risk'?'Risk profile':section==='preferences'?'Preferences':section==='connection'?'Server connection':'About FinPilot'}</Text></>}
         {accountFeedback ? <FormAlert variant="success" message={accountFeedback} /> : null}
 
-        {/* 0. Signed-in Account Panel */}
-        {user ? (
-          <Card style={styles.accountCard}>
-            <View style={styles.accountHeader}>
-              <View
-                style={[
-                  styles.avatar,
-                  {
-                    backgroundColor: isAdmin ? colors.accentSoft : colors.surfaceSubtle,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.avatarText,
-                    { color: isAdmin ? colors.accent : colors.textPrimary },
-                  ]}
-                >
-                  {initialsFor(user.full_name)}
-                </Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
-                  {user.full_name}
-                </Text>
-                <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary, marginTop: 2 }]}>
-                  {user.email}
-                </Text>
-                <View style={styles.roleBadgeRow}>
-                  <Badge
-                    variant={isAdmin ? 'accent' : 'neutral'}
-                    icon={isAdmin ? 'shield' : 'user'}
-                    label={isAdmin ? 'Administrator' : 'Member'}
-                  />
-                  <Badge variant="low" icon="check-circle" label="Authenticated" />
-                </View>
-              </View>
-            </View>
-
-            <View style={{ marginTop: 4 }}>
-              <MetricRow label="Member Since" value={formatDateTime(user.created_at)} divider />
-              <MetricRow label="Last Sign-In" value={formatDateTime(user.last_login_at)} />
-            </View>
-
-            {isAdmin ? (
-              <Button
-                label="Open Admin Panel"
-                icon="shield"
-                variant="primary"
-                onPress={() => navigation.navigate('AdminTab')}
-                fullWidth
-              />
-            ) : null}
-
-            <View style={styles.accountActionsRow}>
-              <Button
-                label="Edit Name"
-                icon="edit-2"
-                variant="secondary"
-                onPress={() => {
-                  setAccountFeedback(null);
-                  setNameDraft(user.full_name);
-                  setNameError(null);
-                  setEditNameOpen(true);
-                }}
-                style={{ flex: 1 }}
-              />
-              <Button
-                label="Password"
-                icon="lock"
-                variant="secondary"
-                onPress={() => {
-                  setAccountFeedback(null);
-                  setCurrentPassword('');
-                  setNewPassword('');
-                  setConfirmNewPassword('');
-                  setPasswordFormError(null);
-                  setPasswordModalOpen(true);
-                }}
-                style={{ flex: 1 }}
-              />
-            </View>
-
-            <Button
-              label="Sign Out"
-              icon="log-out"
-              variant="danger"
-              onPress={handleSignOut}
-              loading={signingOut}
-              fullWidth
-            />
-          </Card>
-        ) : null}
-
-        {/* 1. Appearance Selector */}
-        <Card>
-          <SectionHeader
+{section==='account'&&<>{user&&<Card style={{backgroundColor:colors.accentSoft,gap:8}}><Text style={[TYPOGRAPHY.screenTitle,{color:colors.textPrimary}]}>{user.full_name}</Text><Text style={[TYPOGRAPHY.body,{color:colors.textSecondary}]}>{user.email}</Text><Text style={[TYPOGRAPHY.metadata,{color:colors.textSecondary}]}>{isAdmin?'Administrator':'Member'} · Joined {formatDateTime(user.created_at)}</Text><Text style={[TYPOGRAPHY.metadata,{color:colors.textSecondary}]}>Last sign-in {formatDateTime(user.last_login_at)}</Text></Card>}
+ <Card><AtlasRow title="Edit display name" onPress={()=>{setAccountFeedback(null);setNameDraft(user?.full_name??'');setNameError(null);setEditNameOpen(true);}}/><AtlasRow title="Change password" onPress={()=>{setCurrentPassword('');setNewPassword('');setConfirmNewPassword('');setPasswordFormError(null);setPasswordModalOpen(true);}}/><AtlasRow title="Risk profile" detail={riskTolerance} onPress={()=>setSection('risk')}/><AtlasRow title="Preferences" detail={resolvedTheme+' appearance'} onPress={()=>setSection('preferences')}/><AtlasRow title="Server connection" detail={backendStatus} onPress={()=>setSection('connection')}/>
+ {isAdmin&&<AtlasRow title="Administration" detail="Manage users and permissions" onPress={()=>navigation.navigate('AdminTab')}/>}
+ <AtlasRow title="About FinPilot" onPress={()=>setSection('about')}/></Card><Button label="Sign out" variant="outline" onPress={handleSignOut} loading={signingOut}/></>}
+ {section==='preferences'&&<>{/* 1. Appearance Selector */}
+        <Card><SectionHeader
             title="Appearance"
             metadata={`Active: ${resolvedTheme === 'dark' ? 'Dark' : 'Light'}`}
-          />
-          <SegmentedControl<ThemeMode>
+          /><SegmentedControl<ThemeMode>
             value={mode}
             onChange={setMode}
             options={[
@@ -318,57 +218,30 @@ export function ProfileScreen() {
               { value: 'light', label: 'Light' },
               { value: 'dark', label: 'Dark' },
             ]}
-          />
-          <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 10 }]}>
-            Light uses Warm Editorial neutral surfaces; Dark uses Graphite & Sage.
-          </Text>
-        </Card>
-
-        {/* 2. Risk Tolerance Selector */}
-        <Card>
-          <SectionHeader title="Risk Tolerance" subtitle="Synced with your personal account" />
-          <SegmentedControl<RiskTolerance>
-            value={riskTolerance}
-            onChange={(next) => {
-              setRiskTolerance(next);
-            }}
-            options={[
-              { value: 'conservative', label: 'Conservative' },
-              { value: 'moderate', label: 'Moderate' },
-              { value: 'aggressive', label: 'Aggressive' },
-            ]}
-          />
+          /><Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 10 }]}>
+            Choose a light or dark Portfolio Atlas appearance, or follow your device.
+          </Text></Card></>}
+{section==='risk'&&<>{/* 2. Risk Tolerance Selector */}
+        <Card><SectionHeader title="Risk Tolerance" subtitle="Synced with your personal account" />
+{(['conservative','moderate','aggressive'] as RiskTolerance[]).map(option=><Card key={option} onPress={()=>{setRiskTolerance(option).catch(()=>setAccountFeedback('Could not save your risk profile. Please try again.'));}} style={{marginTop:12,backgroundColor:riskTolerance===option?colors.accentSoft:colors.surfaceSubtle}}><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={[TYPOGRAPHY.sectionHeader,{color:colors.textPrimary,textTransform:'capitalize'}]}>{option}</Text><Text style={{color:colors.textPrimary}}>{riskTolerance===option?'●':'○'}</Text></View><Text style={[TYPOGRAPHY.body,{color:colors.textSecondary,marginTop:8}]}>{RISK_DESCRIPTIONS[option]}</Text><Text style={[TYPOGRAPHY.metadata,{color:colors.textSecondary,marginTop:8}]}>Volatility target: {option==='conservative'?'14%':option==='moderate'?'20%':'28%'}</Text></Card>)}
           <View
             style={[
               styles.descriptionBox,
               { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
             ]}
-          >
-            <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
+          ><Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
               {RISK_DESCRIPTIONS[riskTolerance]}
-            </Text>
-          </View>
-        </Card>
-
-        {/* 3. Backend Connection Card */}
-        <Card>
-          <View style={styles.connectionHeader}>
-            <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
+            </Text></View></Card></>}
+{section==='connection'&&<>{/* 3. Backend Connection Card */}
+        <Card><View style={styles.connectionHeader}><View style={{ flex: 1, paddingRight: 8 }}><Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
                 Backend Connection
-              </Text>
-              <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 2 }]}>
+              </Text><Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 2 }]}>
                 LAN FastAPI base URL (Android Expo Go)
-              </Text>
-            </View>
-            <Badge
+              </Text></View><Badge
               variant={statusBadge.variant}
               icon={statusBadge.icon}
               label={statusBadge.label}
-            />
-          </View>
-
-          <TextInput
+            /></View><TextInput
             value={urlInput}
             onChangeText={(t) => {
               setUrlInput(t);
@@ -393,12 +266,9 @@ export function ProfileScreen() {
           />
 
           {urlError ? (
-            <View style={styles.inlineRow}>
-              <Feather name="alert-circle" size={14} color={colors.riskHighText} />
-              <Text style={[TYPOGRAPHY.metadata, { color: colors.riskHighText, flex: 1 }]}>
+            <View style={styles.inlineRow}><Feather name="alert-circle" size={14} color={colors.riskHighText} /><Text style={[TYPOGRAPHY.metadata, { color: colors.riskHighText, flex: 1 }]}>
                 {urlError}
-              </Text>
-            </View>
+              </Text></View>
           ) : null}
 
           <Button
@@ -422,16 +292,12 @@ export function ProfileScreen() {
               Server mode: {backendMode}
             </Text>
           ) : null}
-        </Card>
-
-        {/* 4. Demo Data Controls */}
-        <Card>
-          <SectionHeader
+        </Card></>}
+{section==='preferences'&&<>{/* 4. Demo Data Controls */}
+        <Card><SectionHeader
             title="Demo Data Controls"
             subtitle="Restore seeded holdings, saved predictions, and Moderate profile"
-          />
-
-          <Button
+          /><Button
             label="Reset Demo Data"
             icon="rotate-ccw"
             variant="outline"
@@ -443,45 +309,29 @@ export function ProfileScreen() {
           />
 
           {resetCompleteNote ? (
-            <View style={styles.inlineRow}>
-              <Feather name="check-circle" size={14} color={colors.riskLowText} />
-              <Text style={[TYPOGRAPHY.metadata, { color: colors.riskLowText, flex: 1 }]}>
+            <View style={styles.inlineRow}><Feather name="check-circle" size={14} color={colors.riskLowText} /><Text style={[TYPOGRAPHY.metadata, { color: colors.riskLowText, flex: 1 }]}>
                 Local demo portfolio and prediction snapshots have been restored.
-              </Text>
-            </View>
+              </Text></View>
           ) : null}
-        </Card>
-
-        {/* 5. About & Disclaimer Card */}
-        <Card>
-          <SectionHeader title="About & Educational Disclaimer" />
-
-          <MetricRow label="Application" value="FinPilot" divider />
-          <MetricRow label="Version" value="0.2.0 (Auth & RBAC)" divider />
-          <MetricRow
+        </Card></>}
+{section==='about'&&<>{/* 5. About & Disclaimer Card */}
+        <Card><SectionHeader title="About & Educational Disclaimer" /><MetricRow label="Application" value="FinPilot" divider /><MetricRow label="Version" value="0.2.0 (Auth & RBAC)" divider /><MetricRow
             label="Market Data Provenance"
             value="yfinance (Delayed / Historical)"
             divider
-          />
-          <MetricRow label="Platform Target" value="Android-first · Expo & Web" />
-
-          <View
+          /><MetricRow label="Platform Target" value="Android-first · Expo & Web" /><View
             style={[
               styles.disclaimerBox,
               { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
             ]}
-          >
-            <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary, lineHeight: 18 }]}>
+          ><Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary, lineHeight: 18 }]}>
               FinPilot is an educational financial decision-support and portfolio risk-analysis
               application. It is not a brokerage, does not execute orders, and does not provide
               personalized financial, tax, or investment advice. Historical OHLCV series are sourced
               from delayed/completed trading sessions (`yfinance`), directional scores are
               uncalibrated model outputs, and portfolio optimization weights rely on historical
               covariance estimates that do not guarantee future risk reduction.
-            </Text>
-          </View>
-        </Card>
-      </ScrollView>
+            </Text></View></Card></>}      </ScrollView>
 
       {/* Edit Display Name Modal */}
       <Modal
@@ -489,14 +339,9 @@ export function ProfileScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => setEditNameOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Card style={styles.modalCard}>
-            <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
+      ><View style={styles.modalBackdrop}><Card style={styles.modalCard}><Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
               Edit Display Name
-            </Text>
-            <View style={{ marginTop: 12 }}>
-              <TextField
+            </Text><View style={{ marginTop: 12 }}><TextField
                 label="Full Name"
                 icon="user"
                 value={nameDraft}
@@ -506,27 +351,19 @@ export function ProfileScreen() {
                 }}
                 autoCapitalize="words"
                 error={nameError}
-              />
-            </View>
-            <View style={styles.modalActions}>
-              <Button
+              /></View><View style={styles.modalActions}><Button
                 label="Cancel"
                 variant="outline"
                 onPress={() => setEditNameOpen(false)}
                 disabled={savingName}
                 style={{ flex: 1 }}
-              />
-              <Button
+              /><Button
                 label="Save"
                 variant="primary"
                 onPress={handleSaveName}
                 loading={savingName}
                 style={{ flex: 1 }}
-              />
-            </View>
-          </Card>
-        </View>
-      </Modal>
+              /></View></Card></View></Modal>
 
       {/* Change Password Modal */}
       <Modal
@@ -534,17 +371,11 @@ export function ProfileScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => setPasswordModalOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Card style={styles.modalCard}>
-            <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
+      ><View style={styles.modalBackdrop}><Card style={styles.modalCard}><Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
               Change Password
-            </Text>
-            <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 4 }]}>
+            </Text><Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 4 }]}>
               At least 8 characters including a letter and a number.
-            </Text>
-
-            <View style={styles.modalFields}>
+            </Text><View style={styles.modalFields}>
               {passwordFormError ? (
                 <FormAlert variant="error" message={passwordFormError} />
               ) : null}
@@ -558,8 +389,7 @@ export function ProfileScreen() {
                   if (passwordFormError) setPasswordFormError(null);
                 }}
                 autoCapitalize="none"
-              />
-              <TextField
+              /><TextField
                 label="New Password"
                 icon="key"
                 password
@@ -569,8 +399,7 @@ export function ProfileScreen() {
                   if (passwordFormError) setPasswordFormError(null);
                 }}
                 autoCapitalize="none"
-              />
-              <TextField
+              /><TextField
                 label="Confirm New Password"
                 icon="check-square"
                 password
@@ -580,28 +409,19 @@ export function ProfileScreen() {
                   if (passwordFormError) setPasswordFormError(null);
                 }}
                 autoCapitalize="none"
-              />
-            </View>
-
-            <View style={styles.modalActions}>
-              <Button
+              /></View><View style={styles.modalActions}><Button
                 label="Cancel"
                 variant="outline"
                 onPress={() => setPasswordModalOpen(false)}
                 disabled={savingPassword}
                 style={{ flex: 1 }}
-              />
-              <Button
+              /><Button
                 label="Update Password"
                 variant="primary"
                 onPress={handleSavePassword}
                 loading={savingPassword}
                 style={{ flex: 1 }}
-              />
-            </View>
-          </Card>
-        </View>
-      </Modal>
+              /></View></Card></View></Modal>
 
       {/* Reset Demo Data Confirmation Modal */}
       <Modal
@@ -609,24 +429,17 @@ export function ProfileScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => setResetModalOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Card style={styles.modalCard}>
-            <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
+      ><View style={styles.modalBackdrop}><Card style={styles.modalCard}><Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
               Reset Demo Data?
-            </Text>
-            <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary, marginTop: 8 }]}>
+            </Text><Text style={[TYPOGRAPHY.body, { color: colors.textSecondary, marginTop: 8 }]}>
               This will restore the default practice holdings, sample prediction snapshots, and
               Moderate risk tolerance. Your signed-in account, theme, and LAN API URL will be kept.
-            </Text>
-            <View style={styles.modalActions}>
-              <Button
+            </Text><View style={styles.modalActions}><Button
                 label="Cancel"
                 variant="outline"
                 onPress={() => setResetModalOpen(false)}
                 style={{ flex: 1 }}
-              />
-              <Button
+              /><Button
                 label="Reset"
                 variant="danger"
                 onPress={async () => {
@@ -635,12 +448,7 @@ export function ProfileScreen() {
                   setResetCompleteNote(true);
                 }}
                 style={{ flex: 1 }}
-              />
-            </View>
-          </Card>
-        </View>
-      </Modal>
-    </SafeAreaView>
+              /></View></Card></View></Modal></SafeAreaView>
   );
 }
 

@@ -41,7 +41,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
       <View
         style={[
           styles.inputRow,
-          { backgroundColor: colors.surfaceSubtle, borderColor },
+          { backgroundColor: colors.surface, borderColor },
           focused && !error && styles.focused,
         ]}
       >
@@ -62,7 +62,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
             setFocused(false);
             onBlur?.(e);
           }}
-          style={[TYPOGRAPHY.body, styles.input, { color: colors.textPrimary }]}
+          style={[TYPOGRAPHY.body, {fontSize:16}, styles.input, { color: colors.textPrimary }]}
         />
         {password ? (
           <Pressable

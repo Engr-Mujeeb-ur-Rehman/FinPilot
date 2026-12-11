@@ -58,6 +58,14 @@ export interface AdminStats {
   generated_at: string;
 }
 
+export interface LoginEvent {
+  id: number;
+  user_id: number | null;
+  email: string;
+  outcome: 'success' | 'failed' | 'blocked' | 'disabled';
+  created_at: string;
+}
+
 export interface StockBar {
   session: string;
   open: number;

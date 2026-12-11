@@ -1,3 +1,4 @@
+import { useNavigation } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -26,6 +28,7 @@ import { describeAuthError, useAuth } from '../context/AuthContext';
 import {
   deleteAdminUser,
   fetchAdminStats,
+  fetchAdminLoginEvents,
   fetchAdminUsers,
   updateAdminUser,
 } from '../services/api';
@@ -38,7 +41,7 @@ import {
   TABULAR_NUMS,
   TYPOGRAPHY,
 } from '../theme/tokens';
-import { AdminStats, AdminUserSummary, UserRole } from '../types/finpilot';
+import { AdminStats, AdminUserSummary, LoginEvent, UserRole } from '../types/finpilot';
 import { formatDateTime, initialsFor } from '../utils/validation';
 
 type RoleFilter = 'all' | UserRole;
@@ -46,10 +49,15 @@ type StatusFilter = 'all' | 'active' | 'disabled';
 
 export function AdminScreen() {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+  const navigation = useNavigation<any>();
+  const [atlasView, setAtlasView] = useState<'dashboard' | 'users' | 'activity'>('dashboard');
   const { apiBaseUrl } = useAppData();
   const { user: currentUser, isAdmin } = useAuth();
 
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [loginEvents, setLoginEvents] = useState<LoginEvent[]>([]);
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -66,22 +74,31 @@ export function AdminScreen() {
     message: string;
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminUserSummary | null>(null);
+  const failedInWindow = loginEvents.filter(event =>
+    (event.outcome === 'failed' || event.outcome === 'blocked') &&
+    Date.parse(event.created_at) >= Date.now() - 15 * 60_000,
+  );
+  const repeatedAccounts = [...new Set(failedInWindow.map(event => event.email))].filter(email =>
+    failedInWindow.filter(event => event.email === email).length >= 5,
+  );
 
   const loadDashboard = useCallback(
     async (opts?: { silent?: boolean }) => {
       if (!opts?.silent) setLoading(true);
       setLoadError(null);
       try {
-        const [nextStats, nextUsers] = await Promise.all([
+        const [nextStats, nextUsers, nextEvents] = await Promise.all([
           fetchAdminStats(apiBaseUrl),
           fetchAdminUsers(apiBaseUrl, {
             search: appliedSearch || undefined,
             role: roleFilter === 'all' ? undefined : roleFilter,
             status: statusFilter === 'all' ? undefined : statusFilter,
           }),
+          fetchAdminLoginEvents(apiBaseUrl),
         ]);
         setStats(nextStats);
         setUsers(nextUsers);
+        setLoginEvents(nextEvents);
       } catch (err) {
         setLoadError(describeAuthError(err));
       } finally {
@@ -96,7 +113,7 @@ export function AdminScreen() {
     if (isAdmin) {
       loadDashboard();
     }
-  }, [isAdmin, loadDashboard]);
+  }, [isAdmin, loadDashboard, atlasView]);
 
   // Debounce search query slightly so typing stays responsive.
   useEffect(() => {
@@ -180,8 +197,19 @@ export function AdminScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.background }]}>
+      <View style={{ flex: 1, flexDirection: isDesktop ? 'row' : 'column' }}>
+      {isDesktop ? <View style={{ width: 240, padding: 24, gap: 12, backgroundColor: colors.surface }}>
+        <Text style={[TYPOGRAPHY.screenTitle, { color: colors.textPrimary, marginBottom: 18 }]}>FinPilot Admin</Text>
+        <Button label="Dashboard" variant={atlasView === 'dashboard' ? 'primary' : 'secondary'} onPress={() => setAtlasView('dashboard')} />
+        <Button label="Users" variant={atlasView === 'users' ? 'primary' : 'secondary'} onPress={() => setAtlasView('users')} />
+        <Button label="Login activity" variant={atlasView === 'activity' ? 'primary' : 'secondary'} onPress={() => setAtlasView('activity')} />
+        <View style={{ flex: 1 }} />
+        <Button label="User workspace" variant="outline" onPress={() => navigation.navigate('Main')} />
+        <Button label="My account" variant="outline" onPress={() => navigation.navigate('ProfileTab')} />
+      </View> : null}
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.scrollContent, { width: '100%', maxWidth: 1320, alignSelf: 'center' }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -195,31 +223,15 @@ export function AdminScreen() {
           />
         }
       >
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
-            <View style={styles.titleLine}>
-              <Text style={[TYPOGRAPHY.screenTitle, { color: colors.textPrimary }]}>
-                Admin Panel
-              </Text>
-              <Badge variant="accent" icon="shield" label="Admin" />
-            </View>
-            <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 2 }]}>
-              Platform metrics, session oversight & role-based user governance
-            </Text>
-          </View>
-          <Button
-            label="Refresh"
-            icon="refresh-cw"
-            variant="outline"
-            onPress={() => {
-              setRefreshing(true);
-              loadDashboard({ silent: true });
-            }}
-            loading={refreshing}
-          />
-        </View>
-
+        <Card style={{backgroundColor:colors.accentSoft,gap:12}}>
+          <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={[TYPOGRAPHY.metadata,{color:colors.textPrimary}]}>ADMINISTRATOR · SIGN-IN OVERSIGHT</Text><Feather name="shield" size={20} color={colors.textPrimary}/></View>
+          <Text style={[TYPOGRAPHY.screenTitle,{color:colors.textPrimary}]}>{repeatedAccounts.length ? `${repeatedAccounts.length} account${repeatedAccounts.length === 1 ? '' : 's'} need review` : 'Account activity at a glance'}</Text>
+          <Text style={[TYPOGRAPHY.body,{color:colors.textSecondary}]}>{loginEvents.filter(event => event.outcome === 'success').length} recent successful sign-ins · {failedInWindow.length} failed or blocked attempts in 15 minutes</Text>
+          {repeatedAccounts.length ? <Text style={[TYPOGRAPHY.bodyStrong,{color:colors.riskHighText}]}>{repeatedAccounts.map(email => `${email}: ${failedInWindow.filter(event => event.email === email).length} attempts`).join(' · ')}</Text> : null}
+        </Card>
+        {!isDesktop ? <View style={{flexDirection:'row',gap:10}}><Button label="Dashboard" variant={atlasView==='dashboard'?'primary':'secondary'} onPress={()=>setAtlasView('dashboard')} style={{flex:1}}/><Button label="Users" variant={atlasView==='users'?'primary':'secondary'} onPress={()=>setAtlasView('users')} style={{flex:1}}/><Button label="Activity" variant={atlasView==='activity'?'primary':'secondary'} onPress={()=>setAtlasView('activity')} style={{flex:1}}/></View> : null}
+        {!isDesktop ? <View style={{flexDirection:'row',gap:10}}><Button label="User workspace" variant="outline" onPress={()=>navigation.navigate('Main')} style={{flex:1}}/><Button label="My account" variant="outline" onPress={()=>navigation.navigate('ProfileTab')} style={{flex:1}}/></View> : null}
+        {atlasView==='users'&&<Button label="Refresh users" icon="refresh-cw" variant="secondary" onPress={()=>{setRefreshing(true);loadDashboard({silent:true});}} loading={refreshing}/>}
         {actionFeedback ? (
           <FormAlert variant={actionFeedback.variant} message={actionFeedback.message} />
         ) : null}
@@ -237,7 +249,7 @@ export function AdminScreen() {
         ) : (
           <>
             {/* 1. Platform Overview KPIs */}
-            {stats ? (
+            {atlasView==='dashboard' && stats ? (
               <Card>
                 <SectionHeader
                   title="Platform Overview"
@@ -257,9 +269,9 @@ export function AdminScreen() {
                     icon="user-check"
                   />
                   <KpiTile
-                    label="Live Sessions"
+                    label="Valid sessions"
                     value={String(stats.active_sessions)}
-                    sub="Unrevoked JWTs"
+                    sub="Unrevoked tokens at update time"
                     icon="key"
                   />
                   <KpiTile
@@ -272,8 +284,27 @@ export function AdminScreen() {
               </Card>
             ) : null}
 
+            {atlasView === 'dashboard' ? <Card style={{ gap: 12 }}>
+              <SectionHeader title="Recent sign-ins" subtitle="Review access attempts by account" />
+              <Text style={[TYPOGRAPHY.body, { color: colors.textPrimary }]}>Successful sign-ins: {loginEvents.filter(event => event.outcome === 'success').length}</Text>
+              <Text style={[TYPOGRAPHY.body, { color: colors.textPrimary }]}>Failed or blocked attempts: {loginEvents.filter(event => event.outcome === 'failed' || event.outcome === 'blocked').length}</Text>
+              {repeatedAccounts.length ? <FormAlert variant="warning" message={`Repeated sign-in attempts in the last 15 minutes: ${repeatedAccounts.join(', ')}`} /> : <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary }]}>No account has reached five failed attempts in the last 15 minutes.</Text>}
+              <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary }]}>Counts cover the latest 100 recorded attempts. Repeated failures need review; they do not prove spam.</Text>
+              {loginEvents.slice(0, 3).map(event => <Text key={event.id} style={[TYPOGRAPHY.body, { color: colors.textPrimary }]}>{event.email} · {event.outcome} · {formatDateTime(event.created_at)}</Text>)}
+              <Button label="Review login activity" variant="secondary" onPress={() => setAtlasView('activity')} />
+            </Card> : null}
+
+            {atlasView === 'activity' ? <Card style={{ gap: 12 }}>
+              <SectionHeader title="Login activity" subtitle="Latest 100 sign-in attempts" />
+              <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary }]}>This log records email, outcome and time. It does not store passwords or IP addresses.</Text>
+              {loginEvents.length === 0 ? <StateView kind="empty" title="No login activity yet" /> : loginEvents.map(event => <View key={event.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                <View style={{ flex: 1 }}><Text style={[TYPOGRAPHY.bodyStrong, { color: colors.textPrimary }]}>{event.email}</Text><Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary }]}>{formatDateTime(event.created_at)}</Text></View>
+                <Badge variant={event.outcome === 'success' ? 'low' : event.outcome === 'failed' ? 'moderate' : 'high'} icon={event.outcome === 'success' ? 'check-circle' : 'alert-circle'} label={event.outcome} />
+              </View>)}
+            </Card> : null}
+
             {/* 2. Search & Filters */}
-            <Card>
+            {atlasView==='users' && <Card>
               <SectionHeader
                 title="User Directory"
                 metadata={`${users.length} account${users.length === 1 ? '' : 's'}`}
@@ -294,7 +325,7 @@ export function AdminScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   accessibilityLabel="Search users"
-                  style={[TYPOGRAPHY.body, styles.searchInput, { color: colors.textPrimary }]}
+                  style={[TYPOGRAPHY.body, styles.searchInput, { color: colors.textPrimary, fontSize: 16 }]}
                 />
                 {searchInput.length > 0 ? (
                   <Pressable
@@ -333,10 +364,10 @@ export function AdminScreen() {
                   { value: 'disabled', label: 'Disabled' },
                 ]}
               />
-            </Card>
+            </Card>}
 
             {/* 3. User Cards */}
-            {users.length === 0 ? (
+            {atlasView==='users' && (users.length === 0 ? (
               <StateView
                 kind="empty"
                 title="No matching accounts"
@@ -350,12 +381,12 @@ export function AdminScreen() {
                 }}
               />
             ) : (
-              users.map((item) => {
+              <View style={{ flexDirection: isDesktop ? 'row' : 'column', flexWrap: 'wrap', gap: 14 }}>{users.map((item) => {
                 const isSelf = currentUser?.id === item.id;
                 const busy = busyUserId === item.id;
 
                 return (
-                  <Card key={item.id} style={styles.userCard}>
+                  <Card key={item.id} style={[styles.userCard, isDesktop && { width: '48%' }]}>
                     <View style={styles.userTopRow}>
                       <View
                         style={[
@@ -507,11 +538,11 @@ export function AdminScreen() {
                     )}
                   </Card>
                 );
-              })
-            )}
+              })}</View>
+            ))}
           </>
         )}
-      </ScrollView>
+      </ScrollView></View>
 
       {/* Delete Confirmation Modal */}
       <Modal
@@ -627,9 +658,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   kpiTile: {
-    flexBasis: '47%',
+    flexBasis: '22%',
     flexGrow: 1,
-    borderWidth: 1,
+    minWidth: 180,
+    borderWidth: 0,
     borderRadius: RADII.control,
     padding: 12,
     gap: 4,

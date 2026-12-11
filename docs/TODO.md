@@ -4,10 +4,10 @@ This is the actionable progress register for the project. The detailed implement
 sequence is tracked in [.planning/ROADMAP.md](../.planning/ROADMAP.md); this file records current status and the
 work required to reach the final demo.
 
-**Last updated:** 2026-12-04  
+**Last updated:** 2026-12-11
 **Overall progress:** 65%  
-**Current phase:** P1 Complete (Code & Automated Tests) → P2 Phase 12 (FinBERT Sentiment) planned; implementation not started
-**Current status:** All P1 Core MVP software slices (Phases 1–11) plus multi-user Authentication & Admin RBAC (`D-11`) are implemented, integrated end-to-end, and verified (`32` backend pytest tests, TypeScript check, and Metro web bundle passing). Only manual physical Android Wi-Fi handset verification remains open from P1.  
+**Current phase:** P1 Complete (Code & Automated Tests) → P2 Advanced AI in progress
+**Current status:** P1 Core MVP software slices (Phases 1–11) plus multi-user Authentication & Admin RBAC (`D-11`) are implemented. The offline Financial PhraseBank sentiment baseline and XGBoost explanations have been added. Live dated sentiment and the technical-vs-combined stock model comparison remain open. Manual physical Android Wi-Fi handset verification remains open from P1.
 **Execution mode:** Solo developer. Complete both assigned workstreams and self-review before advancing each phase.
 
 ## Status legend
@@ -44,16 +44,17 @@ work required to reach the final demo.
 
 ## P2 — Advanced AI
 
-- `[x]` Research Phase 12 implementation and repository integration; no sentiment code has been implemented yet ([research notes](../.planning/phases/12-finbert-sentiment/12-RESEARCH.md)).
+- `[x]` Research Phase 12 implementation and repository integration ([research notes](../.planning/phases/12-finbert-sentiment/12-RESEARCH.md)).
 - `[x]` Create and verify Phase 12 execution plans with explicit provider, data-rights, cutoff, dependency, and model-license approval gates ([plans](../.planning/phases/12-finbert-sentiment/)).
 - `[ ]` Implement Phase 12 sentiment after the plan's decision checkpoint; live-news retrieval, FinBERT dependency/model use, and final cutoff/API policies are not yet approved.
 - `[ ]` Add dated FinBERT sentiment with honest availability labeling.
+- `[x]` Train an offline Financial PhraseBank sentiment baseline on the upstream archive (Kaggle download was unavailable); test macro F1 0.739 on 726 held-out sentences. It is separate from the stock-direction model. See [training notes](kaggle-sentiment-training.md).
 - `[ ]` Compare technical-only and combined models on identical chronological samples.
-- `[ ]` Add SHAP explanations and safe UI presentation.
+- `[x]` Add native Tree SHAP explanations for active XGBoost predictions with log-odds labeling in the stock-detail UI; leave explanations unavailable for unsupported models.
 - `[x]` Add prediction history and completed-outcome evaluation (implemented early in `repositories.py` & `/predictions/history`).
 - `[ ]` Add optional FAISS historical-experience retrieval.
 
-**P2 progress:** 20% (1/5 complete)
+**P2 progress:** In progress; offline sentiment and XGBoost explanations are complete, while the planned FinBERT and dated-news work is still open.
 
 ## P3 — Adaptive Learning and Final Polish
 

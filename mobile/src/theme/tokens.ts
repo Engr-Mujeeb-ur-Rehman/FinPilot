@@ -26,53 +26,53 @@ export interface ColorPalette {
 }
 
 export const LIGHT_COLORS: ColorPalette = {
-  background: '#FAF8F5',
+  background: '#F5F3ED',
   surface: '#FFFFFF',
-  surfaceSubtle: '#F1EFEA',
-  border: '#E8E4DE',
-  textPrimary: '#18181B',
-  textSecondary: '#52525B',
-  textMuted: '#71717A',
-  accent: '#14532D',
-  accentSoft: '#DCFCE7',
+  surfaceSubtle: '#E7EDE2',
+  border: '#DDDFD6',
+  textPrimary: '#26382F',
+  textSecondary: '#4D6255',
+  textMuted: '#53675B',
+  accent: '#263E35',
+  accentSoft: '#CEED9A',
   onAccent: '#FFFFFF',
-  riskLowText: '#15803D',
-  riskLowFill: '#DCFCE7',
-  riskModText: '#B45309',
-  riskModFill: '#FEF3C7',
-  riskHighText: '#B91C1C',
-  riskHighFill: '#FEE2E2',
-  chartGrid: '#E8E4DE',
-  chartSecondaryLine: '#52525B',
-  chartTertiaryLine: '#B45309',
+  riskLowText: '#236335',
+  riskLowFill: '#CEED9A',
+  riskModText: '#875321',
+  riskModFill: '#F4E8D5',
+  riskHighText: '#A44335',
+  riskHighFill: '#F8E7E1',
+  chartGrid: '#DDDFD6',
+  chartSecondaryLine: '#617269',
+  chartTertiaryLine: '#875321',
 };
 
 export const DARK_COLORS: ColorPalette = {
-  background: '#09090B',
-  surface: '#141417',
-  surfaceSubtle: '#1E1E22',
-  border: '#27272A',
-  textPrimary: '#F4F4F5',
-  textSecondary: '#D4D4D8',
-  textMuted: '#A1A1AA',
-  accent: '#34D399',
-  accentSoft: '#064E3B',
-  onAccent: '#09090B',
+  background: '#142019',
+  surface: '#213129',
+  surfaceSubtle: '#2B4031',
+  border: '#3D5043',
+  textPrimary: '#EDF3E8',
+  textSecondary: '#CED8CA',
+  textMuted: '#B6C4B6',
+  accent: '#CEED9A',
+  accentSoft: '#354F3F',
+  onAccent: '#142019',
   riskLowText: '#4ADE80',
   riskLowFill: '#052E16',
   riskModText: '#FBBF24',
   riskModFill: '#451A03',
   riskHighText: '#F87171',
   riskHighFill: '#450A0A',
-  chartGrid: '#27272A',
-  chartSecondaryLine: '#A1A1AA',
+  chartGrid: '#3D5043',
+  chartSecondaryLine: '#B6C4B6',
   chartTertiaryLine: '#FBBF24',
 };
 
 export const FONT_FAMILIES = {
   regular: 'Inter_400Regular',
   semiBold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
+  bold: 'Manrope_700Bold',
 } as const;
 
 export const TABULAR_NUMS: TextStyle = {
@@ -85,15 +85,13 @@ export const TYPOGRAPHY: Record<
 > = {
   screenTitle: {
     fontFamily: FONT_FAMILIES.bold,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 24, lineHeight: 34,
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   heroMetric: {
     fontFamily: FONT_FAMILIES.bold,
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 34, lineHeight: 48,
     fontWeight: '700',
     letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
@@ -126,9 +124,9 @@ export const TYPOGRAPHY: Record<
 };
 
 export const SPACING = {
-  screenHorizontal: 16,
-  cardPadding: 16,
-  cardGap: 12,
+  screenHorizontal: 24,
+  cardPadding: 20,
+  cardGap: 14,
   xs: 4,
   sm: 8,
   md: 12,
@@ -137,8 +135,8 @@ export const SPACING = {
 } as const;
 
 export const RADII = {
-  card: 12,
-  control: 10,
+  card: 20,
+  control: 14,
   pill: 999,
 } as const;
 

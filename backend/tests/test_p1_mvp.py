@@ -187,7 +187,14 @@ def test_stock_analysis_is_side_effect_free_and_honest_t07_t16(client, stub_mark
     assert body["sentiment"]["status"] == "unavailable"
     assert body["sentiment"]["label"] is None
     assert body["sentiment"]["score"] is None
-    assert body["explanation"] is None
+    explanation = body["explanation"]
+    if explanation is not None:
+        assert explanation["available"] is True
+        assert explanation["model_version"] == body["prediction"]["model_version"]
+        assert explanation["unit"] == "log_odds"
+        assert explanation["method"] == "xgboost_tree_shap"
+        assert 1 <= len(explanation["drivers"]) <= 5
+        assert all(isinstance(driver["contribution"], float) for driver in explanation["drivers"])
 
     # T-07: GET analysis twice creates zero saved predictions
     hist = client.get("/api/v1/predictions/history", headers=auth_header(token)).json()

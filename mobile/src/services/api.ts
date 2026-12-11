@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import {
   AdminStats,
+  LoginEvent,
   AdminUserSummary,
   AuthResponse,
   AuthUser,
@@ -615,6 +616,10 @@ export async function logoutRequest(baseUrl: string): Promise<void> {
 
 export async function fetchAdminStats(baseUrl: string): Promise<AdminStats> {
   return fetchJson<AdminStats>(baseUrl, '/admin/stats');
+}
+
+export async function fetchAdminLoginEvents(baseUrl: string): Promise<LoginEvent[]> {
+  return fetchJson<LoginEvent[]>(baseUrl, '/admin/login-events?limit=100');
 }
 
 export async function fetchAdminUsers(

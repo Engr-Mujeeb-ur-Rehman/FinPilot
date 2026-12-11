@@ -12,6 +12,7 @@ export type MarketsStackParamList = {
 
 export type PortfolioStackParamList = {
   PortfolioHome: undefined;
+  HoldingDetail: { holdingId: string };
   AddHolding: { holdingId?: string } | undefined;
 };
 

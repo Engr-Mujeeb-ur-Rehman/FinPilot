@@ -17,7 +17,7 @@ from app.db.repositories import (
     update_holding,
     upsert_holding,
 )
-from app.ml.predictor import ensure_registered_active_model, predict_direction
+from app.ml.predictor import ensure_registered_active_model, explain_direction, predict_direction
 from app.portfolio.analytics import (
     analyze_portfolio,
     default_cap_for_risk,
@@ -135,7 +135,7 @@ def _compute_stock_analysis(ticker: str, as_of_session: str | None = None) -> tu
             volume_ratio_20d=round(float(last_row["volume_ratio_20d"]), 4),
         ),
         sentiment=sentiment,
-        explanation=None,
+        explanation=explain_direction(feature_snapshot),
         retrieved_at=history_res.retrieved_at,
     )
     return response, feature_snapshot, score.model_version_id
