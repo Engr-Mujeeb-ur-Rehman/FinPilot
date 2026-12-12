@@ -1,0 +1,12 @@
+{
+  "source": "FNSPID All_external.csv bounded byte-range sample",
+  "license": "CC BY-NC 4.0; noncommercial educational use only",
+  "source_sha256": "c023930780d649c502631e5e833d6a431932fa57c5018502f942b7e581da345b",
+  "raw_parsed_rows": 42475,
+  "usable_precisely_timed_rows": 1408,
+  "tickers": 152,
+  "distinct_publication_dates": 490,
+  "earliest": "2011-07-22T15:18:44Z",
+  "latest": "2020-06-10T11:17:32Z",
+  "notes": "This audit does not establish enough news coverage in every chronological model split."
+}

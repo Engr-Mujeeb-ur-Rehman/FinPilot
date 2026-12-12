@@ -5,9 +5,9 @@ sequence is tracked in [.planning/ROADMAP.md](../.planning/ROADMAP.md); this fil
 work required to reach the final demo.
 
 **Last updated:** 2026-12-11
-**Overall progress:** 65%  
-**Current phase:** P1 Complete (Code & Automated Tests) → P2 Advanced AI in progress
-**Current status:** P1 Core MVP software slices (Phases 1–11) plus multi-user Authentication & Admin RBAC (`D-11`) are implemented. The offline Financial PhraseBank sentiment baseline and XGBoost explanations have been added. Live dated sentiment and the technical-vs-combined stock model comparison remain open. Manual physical Android Wi-Fi handset verification remains open from P1.
+**Current phase:** P3 — Adaptive Learning and Final Polish
+
+**Current status:** P2 is complete under the revised scope. Local dated sentiment, historical cases, and personal stock risk are available. The physical Android check remains open from P1.
 **Execution mode:** Solo developer. Complete both assigned workstreams and self-review before advancing each phase.
 
 ## Status legend
@@ -46,15 +46,14 @@ work required to reach the final demo.
 
 - `[x]` Research Phase 12 implementation and repository integration ([research notes](../.planning/phases/12-finbert-sentiment/12-RESEARCH.md)).
 - `[x]` Create and verify Phase 12 execution plans with explicit provider, data-rights, cutoff, dependency, and model-license approval gates ([plans](../.planning/phases/12-finbert-sentiment/)).
-- `[ ]` Implement Phase 12 sentiment after the plan's decision checkpoint; live-news retrieval, FinBERT dependency/model use, and final cutoff/API policies are not yet approved.
-- `[ ]` Add dated FinBERT sentiment with honest availability labeling.
+- `[x]` Dated FinBERT sentiment via local CSV import with an NYSE close cutoff and provenance. The approved local model passed a real CPU inference check for all three labels.
 - `[x]` Train an offline Financial PhraseBank sentiment baseline on the upstream archive (Kaggle download was unavailable); test macro F1 0.739 on 726 held-out sentences. It is separate from the stock-direction model. See [training notes](kaggle-sentiment-training.md).
-- `[ ]` Compare technical-only and combined models on identical chronological samples.
 - `[x]` Add native Tree SHAP explanations for active XGBoost predictions with log-odds labeling in the stock-detail UI; leave explanations unavailable for unsupported models.
 - `[x]` Add prediction history and completed-outcome evaluation (implemented early in `repositories.py` & `/predictions/history`).
-- `[ ]` Add optional FAISS historical-experience retrieval.
+- `[x]` Historical retrieval uses prior resolved predictions within the same account. Verified with NumPy and optional FAISS.
+- `[x]` Stock Details → Your Risk combines historical loss, recent sentiment when available, and the user's buy size, existing exposure, available cash, and affordable loss. Backend, TypeScript, and calculation checks passed. Physical device verification remains open under P1.
 
-**P2 progress:** In progress; offline sentiment and XGBoost explanations are complete, while the planned FinBERT and dated-news work is still open.
+**P2 progress:** Complete (7/7 under the revised scope).
 
 ## P3 — Adaptive Learning and Final Polish
 
@@ -64,6 +63,13 @@ work required to reach the final demo.
 - `[ ]` Complete documentation, demo preparation, reproducible setup, and viva preparation.
 
 **P3 progress:** 0% (0/4 complete)
+
+## Future Advancements
+
+Revisit after the core project is finished.
+
+- `[ ]` Enable automatic live news after selecting a provider with permission for retrieval and display.
+- `[ ]` Run the technical-only versus sentiment-enhanced comparison once verified ticker-linked news covers the training, validation, and test periods. The comparison command and fixture tests are ready. [FNSPID sample audit](../ml/evaluation/p2_fnspid_audit.json)
 
 ## Progress rule
 

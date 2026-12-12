@@ -13,12 +13,14 @@ FinPilot is an academic, Android-first financial decision-support project. It co
 - Historical market-data handling, an NYSE session calendar, and a 15-feature technical pipeline.
 - Technical model training/evaluation workflow and prediction serving. The currently active model is `xgb-p1-v1`.
 - Portfolio analysis, diversification metrics, and constrained long-only SciPy optimization.
-- API/UI contract for sentiment availability. The app can report that sentiment is unavailable instead of presenting fabricated headlines or scores.
+- Stock Details → **Your Risk** combines 20-session historical loss scenarios, recent headline sentiment when available, and your proposed buy, existing position, available cash, and maximum affordable loss.
+- Insights → **Historical cases** retrieves earlier resolved predictions from your own account. It uses FAISS when installed and NumPy otherwise. Enable the optional engine with `python -m pip install faiss-cpu==1.16.0`.
+- XGBoost feature explanations and an offline Financial PhraseBank classifier. The latter scored 0.739 macro F1 on 726 held-out sentences. [Evaluation report](ml/evaluation/sentiment_baseline.json)
 
-### In progress: Phase 12, sentiment
+### Advanced AI status
 
-- The sentiment endpoint currently reports data as unavailable. **No live news provider or FinBERT classifier is enabled.**
-- Provider approval, data rights, model licensing, and final cutoff policies remain decision gates before live sentiment work.
+- Dated FinBERT sentiment supports a local headline import and classifies headlines from the preceding seven days through the official NYSE close.
+- P2 is complete under the revised scope. Automatic news and the real technical versus sentiment-enhanced comparison are future advancements after the core project. [Project TODO](docs/TODO.md#future-advancements)
 - The technical-only model remains active and unchanged. Its existing report records **49.45% test accuracy** and **0.5002 ROC-AUC**. Recent evaluation-code corrections have not been followed by a new training run, so those metrics have not been regenerated. The old backtest results are marked superseded in the report.
 - The P1 physical-device check is still open: verify Expo Go can reach the backend over the same Wi-Fi network.
 
@@ -42,6 +44,25 @@ For web, run `npx expo start --web` from `mobile/`. The backend health endpoint 
 
 Detailed setup, demo-account, and run instructions are in [RUN.md](RUN.md).
 
+### Try personal investment risk
+
+Open a stock with completed price history and select **Your Risk**. Enter cash available after essential expenses and reserves, the proposed buy, your maximum affordable loss, and the current value of any existing position in that company. These amounts stay on the device for the assessment.
+
+The percentage is the share of overlapping historical 20-session windows whose largest close-to-entry loss, scaled to the total position, exceeded your loss budget. Bearish sentiment applies a scenario stress multiplier from 1× to 1.5×. This is an educational rule rather than a fitted forecast. Positive sentiment leaves the observed losses in place. Buys above available cash show the funding shortfall. With no recent headlines, the result is labeled as history-only. A result of 0% means no observed scenarios crossed the threshold.
+
+### Optional local FinBERT setup
+
+From the repository root, run the following for noncommercial educational use. The pinned [FinBERT weights](https://huggingface.co/ProsusAI/finbert) are CC BY-NC-SA 4.0.
+
+```powershell
+python -m pip install -r backend/requirements-sentiment.txt
+python ml/download_finbert.py
+$env:FINPILOT_HEADLINES_CSV = (Resolve-Path 'ml/datasets/headlines.csv').Path
+python -m uvicorn app.main:app --app-dir backend --port 8000
+```
+
+Supply a UTF-8 CSV you have permission to use with columns `ticker,title,source,published_at,url` and optional `provider_id`. Provide an explicit time zone in ISO 8601 timestamps. The service loads weights from disk and displays the import's original source and publication time. For historical evaluation, run `python ml/training/compare_sentiment_models.py --help` for the required headline and OHLCV inputs.
+
 ## Verification
 
 Run backend tests:
@@ -58,7 +79,7 @@ cd mobile
 npm run typecheck
 ```
 
-The latest recorded verification passed **46 backend tests** and the mobile type-check. No model retraining was performed as part of the latest technical evaluation corrections.
+All 56 backend tests, the optional FAISS integration check, the mobile TypeScript check, and five personal risk calculation checks passed. Local FinBERT inference correctly identified positive, negative, and neutral smoke-test examples.
 
 ## Repository map
 

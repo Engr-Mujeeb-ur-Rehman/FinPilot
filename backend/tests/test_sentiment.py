@@ -6,9 +6,12 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.models import SentimentProbabilities, SentimentSummary
+from app.services.news_provider import LocalNewsUnavailable, load_local_headlines
 from app.services.sentiment import (
     SentimentUnavailableError,
+    get_stock_sentiment,
     normalize_headlines,
+    nyse_close_utc,
 )
 from app.services.market_data import MarketHistoryResult
 from test_p1_mvp import make_ohlcv_frame
@@ -278,3 +281,70 @@ def test_stock_analysis_isolates_known_sentiment_unavailability(
     assert sentiment["status"] == "unavailable"
     assert sentiment["reason"] == "service_unavailable"
     assert sentiment["as_of_session"] == response.json()["as_of_session"]
+
+
+def test_finbert_aggregate_filters_future_headlines_and_keeps_provenance(monkeypatch):
+    cutoff = datetime.fromisoformat("2026-07-06T20:00:00+00:00")
+    monkeypatch.setattr("app.services.sentiment.local_news_configured", lambda: True)
+    monkeypatch.setattr("app.services.sentiment.nyse_close_utc", lambda session: cutoff)
+    monkeypatch.setattr("app.services.sentiment.load_local_headlines", lambda ticker: [
+        {"provider_id": "up", "title": "Profit rose", "source": "Local research", "url": "https://example.test/up", "ticker": ticker, "published_at": "2026-07-06T19:00:00Z"},
+        {"provider_id": "down", "title": "Revenue fell", "source": "Local research", "url": "https://example.test/down", "ticker": ticker, "published_at": "2026-07-06T20:00:00Z"},
+        {"provider_id": "future", "title": "Later headline", "source": "Local research", "url": "https://example.test/future", "ticker": ticker, "published_at": "2026-07-06T20:00:01Z"},
+    ])
+    seen = []
+
+    def classify(texts):
+        seen.extend(texts)
+        return [
+            {"positive": 0.8, "neutral": 0.1, "negative": 0.1},
+            {"positive": 0.1, "neutral": 0.1, "negative": 0.8},
+        ]
+
+    monkeypatch.setattr("app.services.sentiment.classify_finbert", classify)
+    result = get_stock_sentiment("AAPL", "2026-07-06")
+    assert seen == ["Revenue fell", "Profit rose"]
+    assert result["available"] is True
+    assert result["label"] == "Neutral"  # equal positive/negative means
+    assert result["score"] == 0.0
+    assert result["headline_count"] == 2
+    assert {item["provider_id"] for item in result["headlines"]} == {"up", "down"}
+    assert {item["label"] for item in result["headlines"]} == {"Bullish", "Bearish"}
+
+
+def test_sentiment_model_failure_and_invalid_scores_are_unavailable(monkeypatch):
+    monkeypatch.setattr("app.services.sentiment.local_news_configured", lambda: True)
+    monkeypatch.setattr("app.services.sentiment.nyse_close_utc", lambda session: datetime(2026, 7, 6, 20, tzinfo=timezone.utc))
+    monkeypatch.setattr("app.services.sentiment.load_local_headlines", lambda ticker: [
+        {"title": "Headline", "source": "Research", "ticker": ticker, "published_at": "2026-07-06T19:00:00Z"}
+    ])
+    monkeypatch.setattr("app.services.sentiment.classify_finbert", lambda texts: [{"positive": 2.0, "neutral": 0.0, "negative": -1.0}])
+    assert get_stock_sentiment("AAPL", "2026-07-06")["reason"] == "model_unavailable"
+
+    def unavailable(texts):
+        raise SentimentUnavailableError("no weights")
+
+    monkeypatch.setattr("app.services.sentiment.classify_finbert", unavailable)
+    assert get_stock_sentiment("AAPL", "2026-07-06")["reason"] == "model_unavailable"
+
+
+def test_nyse_cutoff_uses_early_close_and_daylight_saving():
+    assert nyse_close_utc("2026-11-27") == datetime(2026, 11, 27, 18, tzinfo=timezone.utc)
+    assert nyse_close_utc("2026-07-06") == datetime(2026, 7, 6, 20, tzinfo=timezone.utc)
+
+
+def test_local_csv_provider_is_explicit_and_ticker_scoped(tmp_path, monkeypatch):
+    source = tmp_path / "headlines.csv"
+    source.write_text(
+        "ticker,title,source,published_at,url,provider_id\n"
+        "AAPL,Apple reports growth,Example,2026-07-06T19:00:00Z,https://example.test/a,one\n"
+        "MSFT,Microsoft reports growth,Example,2026-07-06T19:00:00Z,https://example.test/m,two\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("FINPILOT_HEADLINES_CSV", str(source))
+    rows = load_local_headlines("AAPL")
+    assert len(rows) == 1
+    assert rows[0]["provider_id"] == "one"
+    monkeypatch.setenv("FINPILOT_HEADLINES_CSV", str(tmp_path / "missing.csv"))
+    with pytest.raises(LocalNewsUnavailable):
+        load_local_headlines("AAPL")

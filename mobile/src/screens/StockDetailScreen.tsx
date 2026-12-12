@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Line, Rect } from 'react-native-svg';
 
 import { RiskGauge } from '../components/risk';
+import { InvestmentRisk } from '../components/InvestmentRisk';
 import {
   Badge,
   Button,
@@ -97,7 +98,7 @@ function getSentimentUnavailableMessage(reason: SentimentUnavailableReason | nul
 
 export function StockDetailScreen({ route }: Props) {
   const ticker = route.params.ticker.trim().toUpperCase();
-  const [atlasTab,setAtlasTab]=useState<'price'|'signal'|'factors'>('price');
+  const [atlasTab,setAtlasTab]=useState<'price'|'signal'|'factors'|'risk'>('price');
   const { colors } = useTheme();
   const {
     apiBaseUrl,
@@ -318,7 +319,8 @@ export function StockDetailScreen({ route }: Props) {
         ) : (
           <>
 <View style={{gap:6}}><Text style={[TYPOGRAPHY.screenTitle,{color:colors.textPrimary}]}>{analysis.companyName}</Text><Text style={[TYPOGRAPHY.heroMetric,{color:colors.textPrimary}]}>{formatCurrency(analysis.last_completed_close,analysis.currency)}</Text><Text style={[TYPOGRAPHY.metadata,{color:colors.textSecondary}]}>{analysis.ticker} · {analysis.data_status==='sample'?'Sample':analysis.source} · {analysis.as_of_session}{analysis.isStale?' · Stale':''}</Text></View>
- <SegmentedControl value={atlasTab} onChange={setAtlasTab} options={[{value:'price',label:'Price'},{value:'signal',label:'Signal'},{value:'factors',label:'Factors'}]}/>
+ <SegmentedControl value={atlasTab} onChange={setAtlasTab} options={[{value:'price',label:'Price'},{value:'signal',label:'Signal'},{value:'factors',label:'Factors'},{value:'risk',label:'Your Risk'}]}/>
+ {atlasTab === 'risk' && <InvestmentRisk key={analysis.ticker} analysis={analysis} />}
  {atlasTab==='price'&&<>{/* 4. Historical OHLCV & Technical Indicators Card */}
             <Card>
               <SectionHeader
@@ -571,7 +573,7 @@ export function StockDetailScreen({ route }: Props) {
                 <RiskGauge
                   annualizedVolatility={assetRisk.annualizedVolatility}
                   riskTolerance={riskTolerance}
-                  title={`Asset Volatility (${bars.length} sessions) vs. Your Profile`}
+                  title={`Historical volatility (${bars.length} sessions)`}
                 />
               </View>
 
@@ -936,7 +938,7 @@ export function StockDetailScreen({ route }: Props) {
               ) : (
                 <View style={styles.headlinesList}>
                   <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
-                    {analysis.sentiment.headline_count} dated headlines · {analysis.sentiment.model}{' '}
+                    {analysis.sentiment.headline_count} dated headlines from a local import · {analysis.sentiment.model}{' '}
                     {analysis.sentiment.model_revision} · as of {analysis.sentiment.as_of_session}
                   </Text>
                   <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>

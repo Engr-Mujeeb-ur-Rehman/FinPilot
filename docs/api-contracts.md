@@ -37,6 +37,7 @@ Use: `400` invalid request, `404` absent resource/ticker, `409` conflicting writ
 | GET | `/stocks/{ticker}/analysis` | compute read-only analysis preview | P1 |
 | POST | `/predictions` | persist model score + immutable feature snapshot | P1 |
 | GET | `/predictions/history?limit=20` | previous saved predictions | P1/P2 |
+| GET | `/experiences/similar?prediction_id=42&limit=5` | earlier resolved cases from the authenticated user's history | P2 |
 | GET | `/models/status` | current model version and evaluation data | P1/P2 |
 | GET | `/preferences` | local demo user profile | P1 |
 | PUT | `/preferences` | update demo risk level | P1 |
@@ -112,7 +113,9 @@ All routes above are **design contracts, not implemented endpoints**.
 }
 ```
 
-Sentiment always includes an explicit status and controlled reason. When unavailable, it has no aggregate label or score and contains no headlines. When available, it includes the model revision, point-in-time session, retrieval time, and per-headline publisher/ticker/time provenance with positive, neutral, and negative probabilities. Sentiment values describe headline tone, not stock-move probabilities. `explanation: null` remains valid until the SHAP integration. `target_session` must be calculated using the exchange's next available trading session, **not a simple calendar-day increment**.
+Sentiment includes an explicit status and controlled reason. Available results include the FinBERT revision, as-of session, retrieval time, publisher, ticker, publication time and per-headline probabilities. The local import accepts headlines from seven days before the official NYSE close through the close itself. XGBoost predictions may include an explanation in log-odds. Unsupported models return `explanation: null`.
+
+`historical_loss_fractions` contains the largest close-to-entry loss in each valid 20-session window that ends by the analysis session. The app combines these fractions with the user's position size, available cash, loss budget, and optional recent sentiment on-device.
 
 ### 3.4 `POST /predictions`
 

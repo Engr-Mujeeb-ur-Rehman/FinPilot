@@ -15,6 +15,7 @@ import {
   PreferencesResponse,
   RiskTolerance,
   SavedPrediction,
+  SimilarHistoricalCase,
   StockAnalysis,
   StockBar,
   StockHistory,
@@ -428,6 +429,7 @@ export async function fetchStockAnalysis(
       volatility_20d: number | null;
     };
     sentiment: SentimentSummary | null;
+    historical_loss_fractions?: number[];
     explanation: null | {
       available?: boolean;
       model_version?: string;
@@ -452,6 +454,7 @@ export async function fetchStockAnalysis(
     isStale: isSessionStale(raw.as_of_session),
     prediction: raw.prediction,
     technical: raw.technical,
+    historical_loss_fractions: raw.historical_loss_fractions,
     shap: {
       available: Boolean(raw.explanation?.available),
       model_version: raw.explanation?.model_version ?? raw.prediction.model_version,
@@ -541,6 +544,16 @@ export async function fetchPredictionsHistory(
     `/predictions/history?limit=${limit}`,
   );
   return rows.map(mapSavedPrediction);
+}
+
+export async function fetchSimilarExperiences(
+  baseUrl: string,
+  predictionId: number,
+): Promise<SimilarHistoricalCase[]> {
+  return fetchJson<SimilarHistoricalCase[]>(
+    baseUrl,
+    `/experiences/similar?prediction_id=${predictionId}&limit=5`,
+  );
 }
 
 export async function fetchModelsStatus(baseUrl: string): Promise<BackendModelsStatus> {

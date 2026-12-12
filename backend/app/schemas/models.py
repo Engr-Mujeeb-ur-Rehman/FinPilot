@@ -226,6 +226,7 @@ class StockAnalysisResponse(BaseModel):
     currency: str
     prediction: PredictionBlock
     technical: TechnicalBlock
+    historical_loss_fractions: list[float] = Field(default_factory=list)
     sentiment: SentimentSummary
     explanation: dict | None = None
     retrieved_at: str
@@ -254,6 +255,16 @@ class SavedPredictionResponse(BaseModel):
     saved_at: str
     evaluated_at: str | None = None
     created: bool | None = None
+
+
+class SimilarExperience(BaseModel):
+    id: str
+    ticker: str
+    matched_session: str
+    similarity_score: float = Field(ge=0, le=1)
+    regime_summary: str
+    realized_next_return_pct: float
+    realized_direction: Literal["UP", "DOWN"]
 
 
 class ModelSplitMetrics(BaseModel):

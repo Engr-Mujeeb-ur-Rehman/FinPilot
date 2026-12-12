@@ -1,6 +1,6 @@
 import {AtlasHeader,AtlasRow} from '../components/Atlas';
 import {Button} from '../components/ui';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -15,7 +15,9 @@ import {
   StateView,
 } from '../components/ui';
 import { useAppData } from '../context/AppDataContext';
-import { MODEL_VERSION_HISTORY, SIMILAR_HISTORICAL_CASES } from '../data/sampleData';
+import { MODEL_VERSION_HISTORY } from '../data/sampleData';
+import { fetchSimilarExperiences } from '../services/api';
+import { SimilarHistoricalCase } from '../types/finpilot';
 import { useTheme } from '../theme/ThemeContext';
 import {
   FONT_FAMILIES,
@@ -36,9 +38,29 @@ type OutcomeFilter = 'all' | 'resolved' | 'pending';
 export function InsightsScreen() {
   const [atlasView,setAtlasView]=useState<'overview'|'evaluation'|'history'|'models'|'historical'>('overview');
   const { colors } = useTheme();
-  const { hydrated, backendStatus, predictions, modelsStatus, testBackendConnection } =
+  const { hydrated, apiBaseUrl, backendStatus, predictions, modelsStatus, testBackendConnection } =
     useAppData();
   const [filter, setFilter] = useState<OutcomeFilter>('all');
+  const [similarCases, setSimilarCases] = useState<SimilarHistoricalCase[]>([]);
+  const [similarLoading, setSimilarLoading] = useState(false);
+  const latestPredictionId = useMemo(() => {
+    const latest = predictions.find((item) => Number.isInteger(Number(item.id)) && Number(item.id) > 0);
+    return latest ? Number(latest.id) : null;
+  }, [predictions]);
+
+  useEffect(() => {
+    if (atlasView !== 'historical' || backendStatus !== 'connected' || latestPredictionId === null) {
+      setSimilarCases([]);
+      return;
+    }
+    let active = true;
+    setSimilarLoading(true);
+    fetchSimilarExperiences(apiBaseUrl, latestPredictionId)
+      .then((rows) => { if (active) setSimilarCases(rows); })
+      .catch(() => { if (active) setSimilarCases([]); })
+      .finally(() => { if (active) setSimilarLoading(false); });
+    return () => { active = false; };
+  }, [atlasView, apiBaseUrl, backendStatus, latestPredictionId]);
 
   const metrics = useMemo(() => computeResolvedMetrics(predictions), [predictions]);
   const activeVersionLabel = modelsStatus?.active_model_version ?? 'xgb-p1-v1';
@@ -69,7 +91,7 @@ export function InsightsScreen() {
       >
 <AtlasHeader title={atlasView==='overview'?'Insights':atlasView==='history'?'Prediction history':atlasView==='evaluation'?'Model evaluation':atlasView==='models'?'Model versions':'Historical cases'}/>
  {atlasView!=='overview'&&<Button label="Back to insights" variant="secondary" onPress={()=>setAtlasView('overview')}/>}
- {atlasView==='overview'&&<><Card style={{backgroundColor:colors.accentSoft,gap:8}}><Text style={[TYPOGRAPHY.body,{color:colors.textPrimary}]}>Learning from outcomes</Text><Text style={[TYPOGRAPHY.heroMetric,{color:colors.textPrimary}]}>{metrics.accuracy!==null?formatPercent(metrics.accuracy,1):'Awaiting results'}</Text><Text style={[TYPOGRAPHY.body,{color:colors.textSecondary}]}>{metrics.resolvedCount} resolved live predictions · {metrics.pendingCount} pending</Text></Card><Card><AtlasRow title="Prediction history" detail={predictions.length+' saved snapshots'} onPress={()=>setAtlasView('history')}/><AtlasRow title="Model evaluation" detail="Accuracy, F1 and holdout results" onPress={()=>setAtlasView('evaluation')}/><AtlasRow title="Model versions" detail="Promotion and calibration history" onPress={()=>setAtlasView('models')}/><AtlasRow title="Historical cases" detail="Illustrative historical comparisons" onPress={()=>setAtlasView('historical')}/></Card></>}
+ {atlasView==='overview'&&<><Card style={{backgroundColor:colors.accentSoft,gap:8}}><Text style={[TYPOGRAPHY.body,{color:colors.textPrimary}]}>Learning from outcomes</Text><Text style={[TYPOGRAPHY.heroMetric,{color:colors.textPrimary}]}>{metrics.accuracy!==null?formatPercent(metrics.accuracy,1):'Awaiting results'}</Text><Text style={[TYPOGRAPHY.body,{color:colors.textSecondary}]}>{metrics.resolvedCount} resolved live predictions · {metrics.pendingCount} pending</Text></Card><Card><AtlasRow title="Prediction history" detail={predictions.length+' saved snapshots'} onPress={()=>setAtlasView('history')}/><AtlasRow title="Model evaluation" detail="Accuracy, F1 and holdout results" onPress={()=>setAtlasView('evaluation')}/><AtlasRow title="Model versions" detail="Promotion and calibration history" onPress={()=>setAtlasView('models')}/><AtlasRow title="Historical cases" detail="Similar resolved predictions" onPress={()=>setAtlasView('historical')}/></Card></>}
          <OfflineBanner
           visible={backendStatus === 'offline'}
           onRetry={() => {
@@ -339,15 +361,17 @@ export function InsightsScreen() {
             </View>
 
 </>}
-{atlasView==='historical'&&<>{/* 4. Similar Historical Cases (FAISS Nearest Neighbors) */}
+{atlasView==='historical'&&<>{/* 4. Similar Historical Cases */}
             <View style={styles.sectionBlock}>
               <SectionHeader
                 title="Similar Historical Cases"
-                subtitle="FAISS nearest-neighbor technical feature matches"
+                subtitle="Resolved predictions from your account with similar technical features"
               />
 
               <View style={styles.listGap}>
-                {SIMILAR_HISTORICAL_CASES.map((item) => {
+                {similarLoading && <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>Finding similar cases…</Text>}
+                {!similarLoading && similarCases.length === 0 && <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>No earlier resolved predictions are available yet. Save predictions and revisit after their outcomes are known.</Text>}
+                {similarCases.map((item) => {
                   const isUp = item.realized_direction === 'UP';
                   return (
                     <Card key={item.id}>
@@ -385,7 +409,7 @@ export function InsightsScreen() {
                           { color: colors.textMuted, marginTop: 6 },
                         ]}
                       >
-                        Cosine similarity: {formatPercent(item.similarity_score, 0)} · Realized outcome only, not a guarantee
+                        Feature similarity: {formatPercent(item.similarity_score, 0)} · Realized outcome only, not a guarantee
                       </Text>
                     </Card>
                   );

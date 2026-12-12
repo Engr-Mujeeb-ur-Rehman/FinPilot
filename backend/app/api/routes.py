@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import CurrentUser, api_error, get_current_user
@@ -18,6 +20,7 @@ from app.db.repositories import (
     upsert_holding,
 )
 from app.ml.predictor import ensure_registered_active_model, explain_direction, predict_direction
+from app.ml.experiences import similar_experiences
 from app.portfolio.analytics import (
     analyze_portfolio,
     default_cap_for_risk,
@@ -40,6 +43,7 @@ from app.schemas.models import (
     PreferencesResponse,
     PreferencesUpdate,
     SavedPredictionResponse,
+    SimilarExperience,
     StockAnalysisResponse,
     StockBar,
     StockHistory,
@@ -99,6 +103,12 @@ def _compute_stock_analysis(ticker: str, as_of_session: str | None = None) -> tu
             "service_unavailable",
             as_of_session=resolved_session,
         )
+    except Exception:
+        # Optional news/model failure must not break technical stock analysis.
+        sentiment = unavailable_sentiment(
+            "service_unavailable",
+            as_of_session=resolved_session,
+        )
 
     response = StockAnalysisResponse(
         ticker=symbol,
@@ -135,10 +145,26 @@ def _compute_stock_analysis(ticker: str, as_of_session: str | None = None) -> tu
             volume_ratio_20d=round(float(last_row["volume_ratio_20d"]), 4),
         ),
         sentiment=sentiment,
+        historical_loss_fractions=historical_loss_scenarios(history_res.frame, loc),
         explanation=explain_direction(feature_snapshot),
         retrieved_at=history_res.retrieved_at,
     )
     return response, feature_snapshot, score.model_version_id
+
+
+def historical_loss_scenarios(frame, last_position: int) -> list[float]:
+    """Maximum close-to-entry loss over the next 20 completed sessions."""
+    history = frame.iloc[:last_position + 1]["Close"]
+    scenarios = []
+    for start in range(len(history) - 20):
+        window = history.iloc[start:start + 21].tolist()
+        if not all(math.isfinite(close) and close > 0 for close in window):
+            continue
+        sessions = history.index[start:start + 21]
+        if any(next_trading_session(str(a)) != str(b) for a, b in zip(sessions, sessions[1:])):
+            continue
+        scenarios.append(max(0.0, 1 - min(window[1:]) / window[0]))
+    return scenarios
 
 
 # --------------------------------------------------------- health & market
@@ -179,6 +205,15 @@ def stock_analysis(ticker: str) -> StockAnalysisResponse:
 
 
 # ------------------------------------------------------- predictions & models
+
+
+@router.get("/experiences/similar", response_model=list[SimilarExperience])
+def get_similar_experiences(
+    prediction_id: int = Query(ge=1),
+    limit: int = Query(default=5, ge=1, le=10),
+    user: CurrentUser = Depends(get_current_user),
+) -> list[SimilarExperience]:
+    return [SimilarExperience(**row) for row in similar_experiences(user.id, prediction_id, limit)]
 
 
 @router.get("/models/status", response_model=ModelsStatusResponse)

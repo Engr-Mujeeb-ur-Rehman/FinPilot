@@ -182,6 +182,8 @@ def test_stock_analysis_is_side_effect_free_and_honest_t07_t16(client, stub_mark
     assert body["prediction"]["direction"] in ("UP", "DOWN")
     assert 0.0 <= body["prediction"]["probability_up"] <= 1.0
     assert body["prediction"]["calibrated"] is False
+    assert len(body["historical_loss_fractions"]) >= 20
+    assert all(0 <= loss <= 1 for loss in body["historical_loss_fractions"])
     # T-16: sentiment is explicitly unavailable rather than fabricated
     assert body["sentiment"]["available"] is False
     assert body["sentiment"]["status"] == "unavailable"
