@@ -40,7 +40,7 @@ export function HomeScreen(){
    <Card style={{ backgroundColor: colors.accentSoft, gap: 14 }}>
     <Text style={[TYPOGRAPHY.screenTitle, { color: colors.textPrimary }]}>Investment risk</Text>
     <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
-      Check a stock against the loss you can afford before deciding how much to invest.
+      Could you lose more than you can afford? Pick a stock to check.
     </Text>
     <TextField
       label="Stock ticker"

@@ -1,3 +1,4 @@
+import { newsTone } from '../utils/investmentRisk';
 import {SegmentedControl} from '../components/ui';
 import { Feather } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -84,13 +85,13 @@ const INDICATORS: { key: IndicatorKey; label: string }[] = [
 function getSentimentUnavailableMessage(reason: SentimentUnavailableReason | null): string {
   switch (reason) {
     case 'sample_data':
-      return 'Sample market data only; no real news or FinBERT sentiment is available.';
+      return 'You’re seeing example prices. Check your connection to see real news.';
     case 'model_unavailable':
-      return 'The sentiment model is unavailable. Technical analysis is still available.';
+      return 'We couldn’t read the news right now. You can still check risk using past prices.';
     case 'no_valid_headlines':
       return 'No matching headlines were found in the last seven days.';
     case 'service_unavailable':
-      return 'The sentiment service is temporarily unavailable. Technical analysis is still available.';
+      return 'We couldn’t check the news in time. Pull down to try again.';
     case 'not_configured':
     case 'source_unavailable':
     default:
@@ -909,11 +910,11 @@ export function StockDetailScreen({ route }: Props) {
               ) : null}
             </Card>
 
-            {/* 5. Market News & Sentiment Card */}
+            {/* 5. News headlines */}
             <Card>
               <View style={styles.signalHeader}>
                 <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary, flex: 1 }]}>
-                  Market News & Sentiment
+                  What the news says
                 </Text>
                 {analysis.sentiment.available && analysis.sentiment.label ? (
                   <Badge
@@ -931,11 +932,11 @@ export function StockDetailScreen({ route }: Props) {
                           ? 'trending-down'
                           : 'minus'
                     }
-                    label={`${analysis.sentiment.label} (${analysis.sentiment.score === null ? 'n/a' : (analysis.sentiment.score >= 0 ? '+' : '') + analysis.sentiment.score.toFixed(4)})`}
+                    label={newsTone(analysis.sentiment.label)}
                     tabular
                   />
                 ) : (
-                  <Badge variant="neutral" icon="file-text" label="Sentiment Unavailable" />
+                  <Badge variant="neutral" icon="file-text" label="News unavailable" />
                 )}
               </View>
 
@@ -954,13 +955,13 @@ export function StockDetailScreen({ route }: Props) {
               ) : (
                 <View style={styles.headlinesList}>
                   <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
-                    {analysis.sentiment.headline_count} headlines · {analysis.sentiment.model}{'\n'}
+                    {analysis.sentiment.headline_count} {analysis.sentiment.headline_count === 1 ? 'headline' : 'headlines'}{'\n'}
                     {analysis.sentiment.headlines[0]?.provider_id?.startsWith('yahoo:')
-                      ? `Yahoo Finance · Fetched ${new Date(analysis.sentiment.retrieved_at!).toLocaleString()}`
+                      ? `Yahoo Finance · Updated ${new Date(analysis.sentiment.retrieved_at!).toLocaleString()}`
                       : `Local import · Through ${analysis.sentiment.as_of_session}`}
                   </Text>
                   <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
-                    Sentiment describes headline tone, not the probability of a stock-price move.
+                    These labels describe how the news sounds. They can’t tell you whether the stock price will rise or fall.
                   </Text>
                   {analysis.sentiment.headlines.map((headline, idx) => (
                     <View
@@ -987,7 +988,7 @@ export function StockDetailScreen({ route }: Props) {
                             { color: colors.textMuted, flex: 1 },
                           ]}
                         >
-                          {headline.source} · {headline.published_at}
+                          {headline.source} · {new Date(headline.published_at).toLocaleString()}
                         </Text>
                         <Badge
                           variant={
@@ -1004,13 +1005,8 @@ export function StockDetailScreen({ route }: Props) {
                                 ? 'arrow-down'
                                 : 'minus'
                           }
-                          label={headline.label}
+                          label={newsTone(headline.label)}
                         />
-                        <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
-                          Positive {headline.probabilities.positive.toFixed(2)} · Neutral{' '}
-                          {headline.probabilities.neutral.toFixed(2)} · Negative{' '}
-                          {headline.probabilities.negative.toFixed(2)}
-                        </Text>
                       </View>
                     </View>
                   ))}

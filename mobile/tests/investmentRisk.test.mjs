@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { assessInvestmentRisk } from '../src/utils/investmentRisk.ts';
+import { assessInvestmentRisk, explainLossLimit, explainNewsEffect, newsTone } from '../src/utils/investmentRisk.ts';
 
 const scenarios = [0, 0.01, 0.05, 0.10, 0.20];
 
@@ -37,4 +37,23 @@ test('small negative scores preserve the adjustment shown to the user', () => {
   const result = assessInvestmentRisk([0.10], 1000, 100, -0.0049);
   assert.equal(result.stressPercent, 0.245);
   assert.equal(result.breaches, 1);
+});
+
+test('the risk message names the loss limit and the number of past periods', () => {
+  const message = explainLossLimit(27, 107, '$20.00');
+  assert.ok(message.includes('lose more than $20.00'));
+  assert.ok(message.includes('27 of the 107 periods'));
+  assert.match(explainLossLimit(0, 107, '$20.00'), /could still lose/);
+  assert.match(explainLossLimit(107, 107, '$20.00'), /all 107 periods/);
+  assert.match(explainLossLimit(0, 0, '$20.00'), /enough price history/);
+});
+
+test('news wording distinguishes missing headlines from an unchanged percentage', () => {
+  assert.match(explainNewsEffect(null, 0), /couldn’t use recent news/);
+  assert.match(explainNewsEffect(0.5, 0), /didn’t change/);
+  assert.match(explainNewsEffect(-0.0049, 0), /percentage stayed the same/);
+  assert.match(explainNewsEffect(-0.3, 1), /1 more period\./);
+  assert.match(explainNewsEffect(-0.3, 3), /3 more periods/);
+  assert.deepEqual([newsTone('Bullish'), newsTone('Neutral'), newsTone('Bearish')],
+    ['Positive', 'Neutral', 'Negative']);
 });

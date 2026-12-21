@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Card, TextField } from './ui';
 import { useTheme } from '../theme/ThemeContext';
 import { TYPOGRAPHY } from '../theme/tokens';
 import { StockAnalysis } from '../types/finpilot';
-import { formatCurrency, formatPercent } from '../utils/finance';
-import { assessInvestmentRisk } from '../utils/investmentRisk';
+import { formatCurrency } from '../utils/finance';
+import { assessInvestmentRisk, explainLossLimit, explainNewsEffect } from '../utils/investmentRisk';
 
 function amount(text: string): number {
   const value = text.trim();
@@ -32,63 +32,87 @@ export function InvestmentRisk({ analysis, existingValue = 0 }: { analysis: Stoc
   const score = analysis.sentiment.available ? analysis.sentiment.score : null;
   const position = buy + holding;
   const result = assessInvestmentRisk(history, position, budget, score);
+  const [details, setDetails] = useState(false);
+  const ready = canCalculate && !overCash && history.length >= 20 && analysis.data_status !== 'sample';
+  const beforeNews = ready && score !== null && score < 0
+    ? assessInvestmentRisk(history, position, budget, null).breaches
+    : result.breaches;
   const currency = (value: number) => formatCurrency(value, analysis.currency);
 
   return (
     <Card style={{ gap: 14 }}>
-      <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>Assess your investment risk</Text>
+      <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>How risky is this investment?</Text>
       <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
-        See how often a loss on your {analysis.ticker} position would have exceeded your budget in past 20-session scenarios.
+        Check how often a drop in {analysis.ticker} would have cost you more than you can afford to lose.
       </Text>
-      <TextField label={`Cash available to invest (${analysis.currency})`} value={cashInput} onChangeText={setCash} keyboardType="decimal-pad" hint="Exclude money you need for bills, debts, and emergencies." />
-      <TextField label={`Proposed investment (${analysis.currency})`} value={buyInput} onChangeText={setBuy} keyboardType="decimal-pad" />
-      <TextField label={`Maximum loss you can absorb (${analysis.currency})`} value={budgetInput} onChangeText={setBudget} keyboardType="decimal-pad" hint="Enter 0 if you cannot absorb a loss." />
-      <TextField label={`Already invested in ${analysis.ticker} (${analysis.currency}, optional)`} value={holdingInput} onChangeText={setHolding} keyboardType="decimal-pad" hint={existingValue > 0 ? 'Filled from your FinPilot portfolio. Edit to include other accounts.' : 'Enter the current market value across your accounts.'} />
+      <TextField label={`Money available to invest (${analysis.currency})`} value={cashInput} onChangeText={setCash} keyboardType="decimal-pad" hint="Leave out money for bills and emergencies." />
+      <TextField label={`How much do you want to invest? (${analysis.currency})`} value={buyInput} onChangeText={setBuy} keyboardType="decimal-pad" />
+      <TextField label={`How much can you afford to lose? (${analysis.currency})`} value={budgetInput} onChangeText={setBudget} keyboardType="decimal-pad" hint="Enter 0 if you can’t afford any loss." />
+      <TextField label={`Already invested in ${analysis.ticker} (${analysis.currency}, optional)`} value={holdingInput} onChangeText={setHolding} keyboardType="decimal-pad" hint={existingValue > 0 ? 'We used your portfolio. You can add what you own elsewhere.' : 'Leave this blank if you don’t own this stock.'} />
       <View accessibilityLiveRegion="polite" style={{ gap: 8, backgroundColor: colors.accentSoft, borderRadius: 16, padding: 16 }}>
         {overCash ? (
-          <Text style={[TYPOGRAPHY.bodyStrong, { color: colors.riskHighText }]}>Over your available cash by {currency(buy - cash)}.</Text>
-        ) : canCalculate && history.length >= 20 && result.percentage !== null ? (
+          <Text style={[TYPOGRAPHY.bodyStrong, { color: colors.riskHighText }]}>
+            You’re {currency(buy - cash)} short. You have {currency(cash)} available. Enter a smaller amount to check your risk.
+          </Text>
+        ) : ready && result.percentage !== null ? (
           <>
-            <Text style={[TYPOGRAPHY.heroMetric, { color: colors.textPrimary }]}>{result.percentage.toFixed(1)}%</Text>
-            <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary }]}>Historical scenarios over your loss budget</Text>
             <Text style={[TYPOGRAPHY.bodyStrong, { color: colors.textPrimary }]}>
-              {result.breaches} of {history.length} historical scenarios exceeded your {currency(budget)} loss budget.
+              {budget === 0 ? 'Risk of losing any money' : `Risk of losing more than ${currency(budget)}`}
+            </Text>
+            <Text style={[TYPOGRAPHY.heroMetric, { color: colors.textPrimary }]}>{result.percentage.toFixed(1)}%
+              <Text style={TYPOGRAPHY.bodyStrong}> of past periods</Text>
+            </Text>
+            <Text style={[TYPOGRAPHY.bodyStrong, { color: colors.textPrimary }]}>
+              {explainLossLimit(result.breaches, history.length, currency(budget))}
             </Text>
             <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
-              Your {currency(buy)} buy plus {currency(holding)} already invested gives a {currency(position)} position. Your {currency(budget)} budget allows a {formatPercent(budget / position, 1)} drop.
+              The biggest loss we found for a {currency(position)} investment was {currency(result.largestLoss)}.
             </Text>
-            <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>Largest modeled loss: {currency(result.largestLoss)}.</Text>
+            <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary }]}>
+              Each period covers 20 trading days. Future losses could be larger or smaller.
+            </Text>
           </>
         ) : (
           <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
             {analysis.data_status === 'sample'
-              ? 'Verified prices are unavailable. Connect to the backend and refresh this stock to calculate risk.'
-              : canCalculate ? 'There is too little completed price history to calculate a percentage.' : 'Enter your available cash, proposed investment, and loss budget to see your assessment.'}
+              ? 'We couldn’t get real prices. Check your connection and pull down to try again.'
+              : canCalculate ? 'There isn’t enough price history to check this stock yet.'
+              : buy === 0 ? 'Enter an investment amount greater than zero.'
+              : 'Fill in the first three amounts to see your risk.'}
           </Text>
         )}
       </View>
-      <View style={{ gap: 6 }}>
-        <Text style={[TYPOGRAPHY.bodyStrong, { color: colors.textPrimary }]}>How this percentage is calculated</Text>
-        <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
-          For each past 20-trading-session window, FinPilot takes the biggest drop from the starting close and applies it to your total position. The percentage is the share of windows where the modeled dollar loss exceeded what you can afford.
-        </Text>
-        {analysis.sentiment.available && (
-          <Text style={[TYPOGRAPHY.bodyStrong, { color: colors.textPrimary }]}>
-            {analysis.sentiment.headlines[0]?.provider_id?.startsWith('yahoo:') ? 'Yahoo Finance' : 'Local import'}
-            {' · '}{analysis.sentiment.headline_count} headlines · Sentiment score {score?.toFixed(4)}
+      {ready && (
+        <View style={{ gap: 8 }}>
+          <Text style={[TYPOGRAPHY.bodyStrong, { color: colors.textPrimary }]}>Did the news change your risk?</Text>
+          <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
+            {explainNewsEffect(score, result.breaches - beforeNews)}
           </Text>
-        )}
-        <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
-          {score === null
-            ? 'Recent headline sentiment is unavailable. The assessment uses price history and your finances only.'
-            : result.stressPercent > 0
-              ? `The negative sentiment score increases each modeled loss by ${result.stressPercent}%, capped at the full position value.`
-              : 'Current headline sentiment adds no downside adjustment. The historical losses still count in full.'}
-        </Text>
-        <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary }]}>
-          The historical windows overlap. This percentage describes past scenarios. Future losses can differ.
-        </Text>
-      </View>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: details }}
+            onPress={() => setDetails(value => !value)} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={[TYPOGRAPHY.bodyStrong, { color: colors.textPrimary }]}>
+              {details ? 'Hide details −' : 'How we worked this out +'}
+            </Text>
+          </Pressable>
+          {details && (
+            <View style={{ gap: 8 }}>
+              <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
+                {holding > 0
+                  ? `We added your planned ${currency(buy)} investment to the ${currency(holding)} you already own. `
+                  : `We used your planned investment of ${currency(buy)}. `}
+                We looked at the biggest drop over the next 20 trading days after each starting date. Some periods share the same days.
+              </Text>
+              {score !== null && (
+                <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
+                  We checked {analysis.sentiment.headline_count} {analysis.sentiment.headline_count === 1 ? 'headline' : 'headlines'}.
+                  {result.stressPercent > 0 ? ` We increased each estimated loss by ${result.stressPercent}%, up to the amount invested.` : ' We left the losses unchanged.'}
+                  {' '}See Factors for the news stories.
+                </Text>
+              )}
+            </View>
+          )}
+        </View>
+      )}
     </Card>
   );
 }
