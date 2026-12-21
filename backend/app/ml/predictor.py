@@ -15,11 +15,13 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from app.db.database import get_connection, utc_now
+from app.ml.lifecycle import serving_artifact
 from app.services.feature_engineering import FEATURE_SCHEMA_VERSION, MODEL_FEATURE_COLUMNS
 
 ROOT = Path(__file__).resolve().parents[3]
 ACTIVE_ARTIFACT_PATH = ROOT / "ml" / "artifacts" / "active_model.joblib"
 COMPARISON_JSON_PATH = ROOT / "ml" / "evaluation" / "p1_baseline_comparison.json"
+RELEASE_DIR = ACTIVE_ARTIFACT_PATH.parent / "releases"
 
 
 @dataclass(frozen=True)
@@ -37,7 +39,7 @@ class PredictionScore:
 
 
 _bundle_cache: dict[str, Any] | None = None
-_bundle_mtime: float | None = None
+_bundle_key: tuple[Path, int] | None = None
 _lock = threading.Lock()
 
 
@@ -76,25 +78,26 @@ def _build_bootstrap_bundle() -> dict[str, Any]:
 
 
 def load_active_bundle() -> dict[str, Any]:
-    global _bundle_cache, _bundle_mtime
+    global _bundle_cache, _bundle_key
     with _lock:
-        if ACTIVE_ARTIFACT_PATH.exists():
-            mtime = ACTIVE_ARTIFACT_PATH.stat().st_mtime
-            if _bundle_cache is not None and _bundle_mtime == mtime:
+        path = serving_artifact(RELEASE_DIR, ACTIVE_ARTIFACT_PATH)
+        if path != ACTIVE_ARTIFACT_PATH or path.exists():
+            key = (path, path.stat().st_mtime_ns)
+            if _bundle_cache is not None and _bundle_key == key:
                 return _bundle_cache
-            loaded = joblib.load(ACTIVE_ARTIFACT_PATH)
+            loaded = joblib.load(path)
             _bundle_cache = loaded
-            _bundle_mtime = mtime
+            _bundle_key = key
             return loaded
-        if _bundle_cache is None:
+        if _bundle_cache is None or _bundle_key is not None:
             _bundle_cache = _build_bootstrap_bundle()
-            _bundle_mtime = None
+            _bundle_key = None
         return _bundle_cache
 
 
-def ensure_registered_active_model() -> tuple[int, str, str]:
+def ensure_registered_active_model(bundle: dict[str, Any] | None = None) -> tuple[int, str, str]:
     """Ensure SQLite ``model_versions`` & ``model_metrics`` match the active model artifact."""
-    bundle = load_active_bundle()
+    bundle = load_active_bundle() if bundle is None else bundle
     version = str(bundle["model_version"])
     name = str(bundle.get("model_name", "baseline"))
     schema_ver = str(bundle.get("feature_schema_version", FEATURE_SCHEMA_VERSION))
@@ -198,7 +201,7 @@ def ensure_registered_active_model() -> tuple[int, str, str]:
 
 def predict_direction(feature_snapshot: dict[str, float]) -> PredictionScore:
     bundle = load_active_bundle()
-    mv_id, version, name = ensure_registered_active_model()
+    mv_id, version, name = ensure_registered_active_model(bundle)
     columns: list[str] = list(bundle.get("feature_columns", MODEL_FEATURE_COLUMNS))
     x_vec = np.array([[float(feature_snapshot[col]) for col in columns]], dtype=float)
     estimator = bundle["estimator"]
@@ -246,13 +249,15 @@ _FEATURE_LABELS = {
 }
 
 
-def explain_direction(feature_snapshot: dict[str, float]) -> dict[str, Any] | None:
+def explain_direction(feature_snapshot: dict[str, float], expected_version: str | None = None) -> dict[str, Any] | None:
     """Return native Tree SHAP contributions for the active XGBoost binary model.
 
     Values are additive in log-odds space. They explain the model score, not
     causation, and must not be interpreted as probability-point changes.
     """
     bundle = load_active_bundle()
+    if expected_version is not None and bundle["model_version"] != expected_version:
+        return None
     estimator = bundle["estimator"]
     if not hasattr(estimator, "get_booster"):
         return None

@@ -292,9 +292,18 @@ class ModelVersionSummary(BaseModel):
     metrics: list[ModelSplitMetrics]
 
 
+class ReleaseMonitoring(BaseModel):
+    previous_version: str | None
+    candidate_version: str | None
+    candidate_status: str | None
+    last_evaluated_at: str | None
+    last_release_at: str | None
+
+
 class ModelsStatusResponse(BaseModel):
     active_model_version: str | None
     models: list[ModelVersionSummary]
+    monitoring: ReleaseMonitoring | None = None
 
 
 # ---------------------------------------------- portfolio risk & optimization

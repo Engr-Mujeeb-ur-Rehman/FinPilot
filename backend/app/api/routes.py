@@ -19,7 +19,8 @@ from app.db.repositories import (
     update_holding,
     upsert_holding,
 )
-from app.ml.predictor import ensure_registered_active_model, explain_direction, predict_direction
+from app.ml.predictor import RELEASE_DIR, ensure_registered_active_model, explain_direction, predict_direction
+from app.ml.lifecycle import monitoring
 from app.ml.experiences import similar_experiences
 from app.portfolio.analytics import (
     analyze_portfolio,
@@ -146,7 +147,7 @@ def _compute_stock_analysis(ticker: str, as_of_session: str | None = None) -> tu
         ),
         sentiment=sentiment,
         historical_loss_fractions=historical_loss_scenarios(history_res.frame, loc),
-        explanation=explain_direction(feature_snapshot),
+        explanation=explain_direction(feature_snapshot, score.model_version),
         retrieved_at=history_res.retrieved_at,
     )
     return response, feature_snapshot, score.model_version_id
@@ -219,7 +220,7 @@ def get_similar_experiences(
 @router.get("/models/status", response_model=ModelsStatusResponse)
 def models_status() -> ModelsStatusResponse:
     ensure_registered_active_model()
-    return ModelsStatusResponse(**get_models_status())
+    return ModelsStatusResponse(**get_models_status(), monitoring=monitoring(RELEASE_DIR))
 
 
 @router.get("/predictions/history", response_model=list[SavedPredictionResponse])

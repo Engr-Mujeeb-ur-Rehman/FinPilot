@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from html import unescape
@@ -26,6 +27,11 @@ _model_lock = threading.Lock()
 _model_bundle: tuple[object, object] | None = None
 _inference_cache: dict[str, tuple[float, dict[str, float]]] = {}
 _cache_lock = threading.Lock()
+# A cold CPU model can take longer to load than the entire mobile request.
+# Keep one inference running and at most one waiting, even during repeated refreshes.
+_classifier = ThreadPoolExecutor(max_workers=1, thread_name_prefix="finpilot-sentiment")
+_classifier_slots = threading.BoundedSemaphore(2)
+_CLASSIFICATION_TIMEOUT = 3.0
 
 
 @dataclass(frozen=True)
@@ -77,8 +83,20 @@ def get_stock_sentiment(ticker: str, as_of_session: str) -> dict[str, object]:
     )
     if not headlines:
         return unavailable_sentiment("no_valid_headlines", as_of_session=as_of_session)
+    if not _classifier_slots.acquire(blocking=False):
+        return unavailable_sentiment("service_unavailable", as_of_session=as_of_session)
     try:
-        probabilities = classify_finbert([item.title for item in headlines])
+        pending = _classifier.submit(classify_finbert, [item.title for item in headlines])
+    except RuntimeError:
+        _classifier_slots.release()
+        return unavailable_sentiment("service_unavailable", as_of_session=as_of_session)
+    pending.add_done_callback(lambda _: _classifier_slots.release())
+    try:
+        probabilities = pending.result(timeout=_CLASSIFICATION_TIMEOUT)
+    except TimeoutError:
+        # A running inference can still populate the cache for the next refresh.
+        pending.cancel()
+        return unavailable_sentiment("service_unavailable", as_of_session=as_of_session)
     except SentimentUnavailableError:
         return unavailable_sentiment("model_unavailable", as_of_session=as_of_session)
     if len(probabilities) != len(headlines):

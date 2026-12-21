@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from threading import Event
 
 import pytest
 from pydantic import ValidationError
@@ -281,6 +282,40 @@ def test_stock_analysis_isolates_known_sentiment_unavailability(
     assert sentiment["status"] == "unavailable"
     assert sentiment["reason"] == "service_unavailable"
     assert sentiment["as_of_session"] == response.json()["as_of_session"]
+
+
+def test_slow_sentiment_keeps_price_scenarios_and_recovers_on_refresh(
+    client, stub_market_data, monkeypatch,
+):
+    from app.services import sentiment
+
+    ready = Event()
+    cutoff = datetime(2026, 7, 24, 20, tzinfo=timezone.utc)
+    monkeypatch.setattr(sentiment, "local_news_configured", lambda: True)
+    monkeypatch.setattr(sentiment, "nyse_close_utc", lambda session: cutoff)
+    monkeypatch.setattr(sentiment, "load_local_headlines", lambda ticker: [{
+        "ticker": ticker, "title": "Sales declined", "source": "Test fixture",
+        "url": "https://example.test/sales", "published_at": cutoff.isoformat(),
+    }])
+
+    def slow_classifier(texts):
+        assert ready.wait(timeout=10)
+        return [{"positive": 0.1, "neutral": 0.1, "negative": 0.8}]
+
+    monkeypatch.setattr(sentiment, "classify_finbert", slow_classifier)
+    monkeypatch.setattr(sentiment, "_CLASSIFICATION_TIMEOUT", 0.05)
+    try:
+        first = client.get("/api/v1/stocks/AAPL/analysis").json()
+        assert first["sentiment"]["reason"] == "service_unavailable"
+        assert first["sentiment"]["score"] is None
+        assert len(first["historical_loss_fractions"]) == 120
+    finally:
+        ready.set()
+
+    monkeypatch.setattr(sentiment, "_CLASSIFICATION_TIMEOUT", 3.0)
+    refreshed = client.get("/api/v1/stocks/AAPL/analysis").json()
+    assert refreshed["sentiment"]["score"] == -0.7
+    assert refreshed["historical_loss_fractions"] == first["historical_loss_fractions"]
 
 
 def test_finbert_aggregate_filters_future_headlines_and_keeps_provenance(monkeypatch):

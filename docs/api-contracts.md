@@ -38,7 +38,7 @@ Use: `400` invalid request, `404` absent resource/ticker, `409` conflicting writ
 | POST | `/predictions` | persist model score + immutable feature snapshot | P1 |
 | GET | `/predictions/history?limit=20` | previous saved predictions | P1/P2 |
 | GET | `/experiences/similar?prediction_id=42&limit=5` | earlier resolved cases from the authenticated user's history | P2 |
-| GET | `/models/status` | current model version and evaluation data | P1/P2 |
+| GET | `/models/status` | current version, evaluation data, and release monitoring | P1/P3 |
 | GET | `/preferences` | local demo user profile | P1 |
 | PUT | `/preferences` | update demo risk level | P1 |
 | POST | `/portfolios` | create portfolio | P1 |
@@ -51,7 +51,7 @@ Use: `400` invalid request, `404` absent resource/ticker, `409` conflicting writ
 | POST | `/predictions/evaluate` | **local maintainer-only** batch labeling trigger, not public | P2 |
 | GET | `/predictions/{id}` | saved record and outcome, if any | P2 |
 
-All routes above are **design contracts, not implemented endpoints**.
+The model-status response includes `monitoring` with the previous version, latest candidate version and status, last candidate evaluation time, and last release change. Empty fields are null before the corresponding event. Promotion and rollback are local maintainer commands.
 
 ## 3. Example payloads (illustrative fake values, NOT actual predictions)
 

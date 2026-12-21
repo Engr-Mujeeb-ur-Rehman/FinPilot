@@ -26,3 +26,20 @@ app.add_middleware(
 app.include_router(router)
 app.include_router(auth_router)
 app.include_router(admin_router)
+
+
+@app.get("/")
+def root_status() -> dict[str, str]:
+    return {
+        "status": "ok",
+        "service": "FinPilot API",
+        "api_version": "v1",
+        "api_base": "/api/v1",
+        "health": "/api/v1/health",
+        "docs": "/docs",
+    }
+
+
+@app.get("/health")
+def root_health() -> dict[str, str]:
+    return {"status": "ok", "api_version": "v1", "mode": "local-demo"}
