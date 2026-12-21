@@ -1,0 +1,136 @@
+{
+  "selected": "Logistic",
+  "decision": "Selected on 2024 data. Only 10 new sessions are available. FinPilot requires at least 30 and keeps the current model.",
+  "windows": [
+    {
+      "title": "T4",
+      "start": "2024-01-02",
+      "end": "2024-12-30",
+      "sessions": 251,
+      "rows": 2008,
+      "note": "Colab T4 validation scores selected the model family. Validation results can overstate performance.",
+      "models": [
+        {
+          "name": "Logistic",
+          "accuracy": 0.554283,
+          "auc": 0.517834
+        },
+        {
+          "name": "Neural net",
+          "accuracy": 0.551793,
+          "auc": 0.51158
+        },
+        {
+          "name": "Blend",
+          "accuracy": 0.553785,
+          "auc": 0.515059
+        }
+      ]
+    },
+    {
+      "title": "Fresh",
+      "start": "2026-12-04",
+      "end": "2026-12-17",
+      "sessions": 10,
+      "rows": 80,
+      "note": "CPU replication. Only these dates follow the published P1 test. The sample is too short to approve a replacement.",
+      "models": [
+        {
+          "name": "XGBoost P1",
+          "accuracy": 0.4625,
+          "auc": 0.47
+        },
+        {
+          "name": "Always up",
+          "accuracy": 0.5,
+          "auc": 0.5
+        },
+        {
+          "name": "Logistic",
+          "accuracy": 0.4625,
+          "auc": 0.44625
+        },
+        {
+          "name": "Neural net",
+          "accuracy": 0.425,
+          "auc": 0.375
+        },
+        {
+          "name": "Blend",
+          "accuracy": 0.4375,
+          "auc": 0.405625
+        }
+      ]
+    },
+    {
+      "title": "History",
+      "start": "2025-01-02",
+      "end": "2026-12-17",
+      "sessions": 492,
+      "rows": 3936,
+      "note": "CPU replication. XGBoost was refit on 315 earlier sessions. The deployed model trained on part of this period, so it is excluded.",
+      "models": [
+        {
+          "name": "XGBoost refit",
+          "accuracy": 0.515752,
+          "auc": 0.510545
+        },
+        {
+          "name": "Always up",
+          "accuracy": 0.518547,
+          "auc": 0.5
+        },
+        {
+          "name": "Logistic",
+          "accuracy": 0.520071,
+          "auc": 0.511514
+        },
+        {
+          "name": "Neural net",
+          "accuracy": 0.513465,
+          "auc": 0.514563
+        },
+        {
+          "name": "Blend",
+          "accuracy": 0.515752,
+          "auc": 0.514078
+        }
+      ]
+    },
+    {
+      "title": "Prior test",
+      "start": "2026-08-28",
+      "end": "2026-12-03",
+      "sessions": 68,
+      "rows": 544,
+      "note": "CPU replication. The original test dates were rescored on refreshed prices. These dates were already reviewed.",
+      "models": [
+        {
+          "name": "XGBoost P1",
+          "accuracy": 0.494485,
+          "auc": 0.500203
+        },
+        {
+          "name": "Always up",
+          "accuracy": 0.481618,
+          "auc": 0.5
+        },
+        {
+          "name": "Logistic",
+          "accuracy": 0.509191,
+          "auc": 0.53339
+        },
+        {
+          "name": "Neural net",
+          "accuracy": 0.529412,
+          "auc": 0.563058
+        },
+        {
+          "name": "Blend",
+          "accuracy": 0.516544,
+          "auc": 0.554897
+        }
+      ]
+    }
+  ]
+}

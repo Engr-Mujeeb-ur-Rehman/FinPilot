@@ -1,0 +1,28 @@
+{
+  "selected": "Logistic",
+  "validation": {
+    "Logistic": {
+      "accuracy": 0.5542828685258964,
+      "balanced_accuracy": 0.5111321832192384,
+      "auc": 0.5178343557726106,
+      "score": 0.5343830690109104
+    },
+    "MLP": {
+      "accuracy": 0.5517928286852589,
+      "balanced_accuracy": 0.507427330602576,
+      "auc": 0.5115798675982262,
+      "score": 0.53064821389283
+    },
+    "Blend": {
+      "accuracy": 0.5537848605577689,
+      "balanced_accuracy": 0.5099452404956455,
+      "auc": 0.5150591154884695,
+      "score": 0.5331435192749132
+    }
+  },
+  "device": "Tesla T4",
+  "digest": "448bb840c55a07ee59283d2fd1bf725e7a009ac5e283beebcb0d70b8d22ce1a0",
+  "rows": 33025,
+  "training_rows": 27065,
+  "validation_rows": 2008
+}
