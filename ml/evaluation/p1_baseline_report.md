@@ -4,6 +4,7 @@
 - **Ticker universe:** `AAPL, AMZN, GOOGL, JPM, META, MSFT, NVDA, V`
 - **Feature schema:** `p1-tech-v1` (15 features)
 - **Price policy:** `yfinance` daily completed bars (`auto_adjust=True`)
+- **Target:** UP when the next expected NYSE session close is higher; otherwise non-UP (flat or down).
 - **Chronological splits:** Train `2025-02-19 → 2026-05-20` (2520 rows) | Validation `2026-05-21 → 2026-08-27` (544 rows) | Untouched Test `2026-08-28 → 2026-12-03` (544 rows)
 - **Selected active model (by validation score):** `xgb-p1-v1` (XGBoost)
 
@@ -33,4 +34,5 @@
 
 - Daily equity direction has a low signal-to-noise ratio; near-50% accuracy is normal and reported without cherry-picking.
 - Probabilities are **uncalibrated** model scores (`calibrated: false`) and must not be presented as guaranteed win rates.
-- Selection used validation performance only (`0.5 * ROC-AUC + 0.5 * F1` with minority-class recall guard) so the test window stays unbiased.
+- The saved validation selection scores and training code use XGBoost walk-forward CV scoring of `0.50 * ROC-AUC + 0.50 * F1`; final candidate selection uses `0.55 * ROC-AUC + 0.45 * F1`, plus `0.05` when both classes are predicted or `-0.10` otherwise. The held-out test set was not used for model selection.
+- The reported backtest returns are from the previous cost calculation, which scaled fees by active ticker fraction while treating active signals as fully invested. Treat those returns as superseded; no corrected backtest has been run because this audit did not retrain.

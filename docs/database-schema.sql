@@ -119,3 +119,14 @@ CREATE INDEX IF NOT EXISTS idx_predictions_user_created ON predictions(user_id, 
 CREATE INDEX IF NOT EXISTS idx_predictions_target ON predictions(target_session);
 CREATE INDEX IF NOT EXISTS idx_portfolios_user ON portfolios(user_id);
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
+
+-- Authentication activity for administrator oversight. No passwords or IP addresses.
+CREATE TABLE IF NOT EXISTS login_events (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    email TEXT NOT NULL,
+    outcome TEXT NOT NULL CHECK (outcome IN ('success','failed','blocked','disabled')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_login_events_created ON login_events(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_login_events_email_created ON login_events(email, created_at DESC);

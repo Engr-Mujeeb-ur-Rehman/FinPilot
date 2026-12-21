@@ -58,6 +58,14 @@ export interface AdminStats {
   generated_at: string;
 }
 
+export interface LoginEvent {
+  id: number;
+  user_id: number | null;
+  email: string;
+  outcome: 'success' | 'failed' | 'blocked' | 'disabled';
+  created_at: string;
+}
+
 export interface StockBar {
   session: string;
   open: number;
@@ -98,23 +106,49 @@ export interface ShapDriver {
   contribution: number; // positive pushes UP, negative pushes DOWN
 }
 
+export type SentimentLabel = 'Bullish' | 'Neutral' | 'Bearish';
+
+export type SentimentUnavailableReason =
+  | 'not_configured'
+  | 'source_unavailable'
+  | 'model_unavailable'
+  | 'no_valid_headlines'
+  | 'service_unavailable'
+  | 'sample_data';
+
+export interface SentimentProbabilities {
+  positive: number;
+  neutral: number;
+  negative: number;
+}
+
 export interface NewsHeadline {
-  id: string;
+  provider_id: string | null;
   title: string;
   source: string;
+  url: string | null;
+  ticker: string;
   published_at: string;
-  sentiment: 'Bullish' | 'Neutral' | 'Bearish';
+  label: SentimentLabel;
+  probabilities: SentimentProbabilities;
 }
 
 export interface SentimentSummary {
   available: boolean;
-  label?: 'Bullish' | 'Neutral' | 'Bearish';
-  score?: number; // -1 to +1
-  model?: string;
+  status: 'available' | 'unavailable';
+  reason: SentimentUnavailableReason | null;
+  label: SentimentLabel | null;
+  score: number | null; // -1 to +1
+  headline_count: number;
+  model: string | null;
+  model_revision: string | null;
+  as_of_session: string | null;
+  retrieved_at: string | null;
   headlines: NewsHeadline[];
 }
 
 export interface StockAnalysis {
+  historical_loss_fractions?: number[];
   ticker: string;
   companyName: string;
   as_of_session: string;
@@ -269,4 +303,11 @@ export interface BackendModelVersion {
 export interface BackendModelsStatus {
   active_model_version: string | null;
   models: BackendModelVersion[];
+  monitoring?: {
+    previous_version: string | null;
+    candidate_version: string | null;
+    candidate_status: string | null;
+    last_evaluated_at: string | null;
+    last_release_at: string | null;
+  } | null;
 }

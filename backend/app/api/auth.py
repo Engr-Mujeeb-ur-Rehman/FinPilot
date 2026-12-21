@@ -8,7 +8,7 @@ import threading
 import time
 from collections import defaultdict, deque
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from app.api.deps import CurrentUser, api_error, get_current_user, user_public_from_row
 from app.core.security import (
@@ -142,7 +142,12 @@ def register(payload: RegisterRequest) -> AuthResponse:
 @router.post("/login", response_model=AuthResponse)
 def login(payload: LoginRequest) -> AuthResponse:
     email = payload.email.strip().lower()
-    _check_throttle(email)
+    try:
+        _check_throttle(email)
+    except HTTPException:
+        with get_connection() as connection:
+            connection.execute("INSERT INTO login_events (email, outcome, created_at) VALUES (?, 'blocked', ?)", (email, utc_now()))
+        raise
 
     with get_connection() as connection:
         user = connection.execute(
@@ -158,14 +163,19 @@ def login(payload: LoginRequest) -> AuthResponse:
             valid = verify_password(payload.password, user["password_hash"])
 
         if not valid:
+            connection.execute("INSERT INTO login_events (user_id, email, outcome, created_at) VALUES (?, ?, 'failed', ?)", (user["id"] if user else None, email, utc_now()))
+            connection.commit()
             _record_failure(email)
             raise api_error(401, "INVALID_CREDENTIALS", "Incorrect email or password.")
         if not user["is_active"]:
+            connection.execute("INSERT INTO login_events (user_id, email, outcome, created_at) VALUES (?, ?, 'disabled', ?)", (user["id"], email, utc_now()))
+            connection.commit()
             raise api_error(403, "ACCOUNT_DISABLED", "This account has been disabled by an administrator.")
 
         _clear_failures(email)
         now = utc_now()
         connection.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now, user["id"]))
+        connection.execute("INSERT INTO login_events (user_id, email, outcome, created_at) VALUES (?, ?, 'success', ?)", (user["id"], email, now))
         connection.execute("DELETE FROM auth_sessions WHERE expires_at < ?", (now,))
         return issue_session(connection, _fetch_user(connection, user["id"]))
 

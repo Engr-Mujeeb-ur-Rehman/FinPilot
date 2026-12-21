@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Button,
   Card,
+  FormAlert,
   DisclaimerBanner,
   SegmentedControl,
 } from '../components/ui';
@@ -55,7 +56,7 @@ export function AddHoldingScreen({ navigation, route }: Props) {
     existing ? String(existing.average_cost) : '',
   );
   const [weightText, setWeightText] = useState(
-    existing?.target_weight ? String(Math.round(existing.target_weight * 100)) : '',
+    existing ? String(Math.round((portfolioRisk.holdings_weights.find(h=>h.ticker===existing.ticker)?.weight??existing.target_weight??0)*100)) : '',
   );
   const [errors, setErrors] = useState<{
     ticker?: string;
@@ -63,6 +64,7 @@ export function AddHoldingScreen({ navigation, route }: Props) {
     avgCost?: string;
     weight?: string;
   }>({});
+  const [saveError,setSaveError]=useState<string|null>(null);
   const [saving, setSaving] = useState(false);
 
   const estimatedPriceForTicker = (symbol: string): number => {
@@ -112,11 +114,16 @@ export function AddHoldingScreen({ navigation, route }: Props) {
       if (!weightText.trim() || Number.isNaN(wtPct) || wtPct <= 0 || wtPct > 100) {
         nextErrors.weight = 'Enter a target weight between 1% and 100%.';
       } else {
-        const refClose = estimatedPriceForTicker(tickerCheck.cleaned);
-        const basePortfolioVal = Math.max(portfolioRisk.total_estimated_value, 10_000);
-        const targetDollarValue = (wtPct / 100) * basePortfolioVal;
+        const currentPosition = portfolioRisk.holdings_weights.find(h => h.ticker === tickerCheck.cleaned);
+        const refClose = currentPosition?.last_close || estimatedPriceForTicker(tickerCheck.cleaned);
+        const previousValue = existing ? (currentPosition?.market_value ?? existing.quantity * refClose) : 0;
+        const otherHoldingsValue = Math.max(0, portfolioRisk.total_estimated_value - previousValue);
+        const requestedWeight = wtPct / 100;
+        if (otherHoldingsValue <= 0 && requestedWeight < 1) { nextErrors.weight = 'Add another holding before setting a partial portfolio weight.'; }
+        if (otherHoldingsValue > 0 && requestedWeight >= 1) { nextErrors.weight = '100% requires removing all other holdings first.'; }
+        const targetDollarValue = requestedWeight >= 1 ? Math.max(otherHoldingsValue, previousValue, 10000) : requestedWeight * otherHoldingsValue / (1 - requestedWeight);
         finalQty = Number(Math.max(0.01, targetDollarValue / refClose).toFixed(2));
-        finalAvgCost = refClose;
+        finalAvgCost = existing?.average_cost ?? refClose;
         finalTargetWeight = Number((wtPct / 100).toFixed(4));
       }
     }
@@ -126,6 +133,7 @@ export function AddHoldingScreen({ navigation, route }: Props) {
       return;
     }
 
+    setSaveError(null);
     setSaving(true);
     try {
       await addOrUpdateHolding({
@@ -136,7 +144,7 @@ export function AddHoldingScreen({ navigation, route }: Props) {
         target_weight: finalTargetWeight,
       });
       navigation.goBack();
-    } finally {
+    } catch(e) {setSaveError(e instanceof Error?e.message:'Could not save your holding. Your entries are still here. Please try again.');} finally {
       setSaving(false);
     }
   };
@@ -152,12 +160,13 @@ export function AddHoldingScreen({ navigation, route }: Props) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Card>
+          {saveError&&<FormAlert variant="error" message={saveError}/>}
+          <Card style={{backgroundColor:colors.background,padding:0}}>
             <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
               {existing ? `Edit ${existing.ticker} Position` : 'New Portfolio Holding'}
             </Text>
             <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 4 }]}>
-              Saved locally for portfolio risk diagnostics and long-only optimization.
+              Add your position to track allocation and portfolio risk.
             </Text>
 
             {/* Ticker Input */}
@@ -178,10 +187,10 @@ export function AddHoldingScreen({ navigation, route }: Props) {
                 editable={!existing}
                 accessibilityLabel="Ticker symbol"
                 style={[
-                  TYPOGRAPHY.body,
+                  TYPOGRAPHY.body, {fontSize:16},
                   styles.input,
                   {
-                    backgroundColor: colors.surfaceSubtle,
+                    backgroundColor: colors.surface,
                     borderColor: errors.ticker ? colors.riskHighText : colors.border,
                     color: existing ? colors.textMuted : colors.textPrimary,
                   },
@@ -272,7 +281,7 @@ export function AddHoldingScreen({ navigation, route }: Props) {
                       TABULAR_NUMS,
                       styles.input,
                       {
-                        backgroundColor: colors.surfaceSubtle,
+                        backgroundColor: colors.surface,
                         borderColor: errors.quantity ? colors.riskHighText : colors.border,
                         color: colors.textPrimary,
                       },
@@ -307,7 +316,7 @@ export function AddHoldingScreen({ navigation, route }: Props) {
                       TABULAR_NUMS,
                       styles.input,
                       {
-                        backgroundColor: colors.surfaceSubtle,
+                        backgroundColor: colors.surface,
                         borderColor: errors.avgCost ? colors.riskHighText : colors.border,
                         color: colors.textPrimary,
                       },
@@ -343,14 +352,14 @@ export function AddHoldingScreen({ navigation, route }: Props) {
                     TABULAR_NUMS,
                     styles.input,
                     {
-                      backgroundColor: colors.surfaceSubtle,
+                      backgroundColor: colors.surface,
                       borderColor: errors.weight ? colors.riskHighText : colors.border,
                       color: colors.textPrimary,
                     },
                   ]}
                 />
                 <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 4 }]}>
-                  Converts target allocation to equivalent shares using the latest completed close.
+                  {(() => { const requested=Number(weightText)/100; const currentPosition=portfolioRisk.holdings_weights.find(h=>h.ticker===ticker.trim().toUpperCase()); const refClose=currentPosition?.last_close||estimatedPriceForTicker(ticker); const others=Math.max(0,portfolioRisk.total_estimated_value-(existing?(currentPosition?.market_value??existing.quantity*refClose):0)); if(!Number.isFinite(requested)||requested<=0||requested>=1||others<=0)return 'Enter a target to preview the equivalent shares. No trades are placed.'; const qty=(requested*others/(1-requested)/refClose).toFixed(2); return `Approximately ${qty} shares at ${refClose.toFixed(2)} last close. Average cost stays ${(existing?.average_cost??refClose).toFixed(2)}.`; })()}
                 </Text>
                 {errors.weight ? (
                   <View style={styles.errorRow}>
@@ -394,7 +403,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   input: {
-    minHeight: 48,
+    minHeight: 52,
     borderWidth: 1,
     borderRadius: RADII.control,
     paddingHorizontal: 14,

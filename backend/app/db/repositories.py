@@ -358,8 +358,8 @@ def evaluate_pending_predictions(
             if frame is None or frame.empty:
                 continue
             target_sess = str(row["target_session"])
-            # Match exact target_session, or the first completed trading session >= target_session
-            eligible = frame.loc[frame.index >= target_sess]
+            # A later bar would label a different horizon.
+            eligible = frame.loc[frame.index == target_sess]
             if eligible.empty:
                 continue
             target_close = float(eligible.iloc[0]["Close"])

@@ -23,8 +23,6 @@ import {
 import { AuthResponse, AuthUser } from '../types/finpilot';
 import { useAppData } from './AppDataContext';
 
-const SESSION_STORAGE_KEY = 'finpilot.authSession.v1';
-
 export type AuthStatus = 'restoring' | 'signedOut' | 'signedIn';
 
 interface StoredSession {
@@ -71,42 +69,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     hydrated,
     apiBaseUrl,
     testBackendConnection,
+    openUserWorkspace,
     syncAuthenticatedWorkspace,
     clearUserWorkspace,
   } = useAppData();
   const [status, setStatus] = useState<AuthStatus>('restoring');
   const [session, setSession] = useState<StoredSession | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const restoredRef = useRef(false);
+  const restoredRef = useRef<string | null>(null);
+  const sessionKey = `finpilot.authSession.v2:${apiBaseUrl}`;
+  const sessionRevision = useRef(0);
 
   const persist = useCallback(async (next: StoredSession | null) => {
-    setAuthToken(next?.token ?? null);
+    ++sessionRevision.current;
+    if (!next) clearUserWorkspace();
+    setAuthToken(next?.token ?? null, apiBaseUrl);
     setSession(next);
     setStatus(next ? 'signedIn' : 'signedOut');
     try {
       if (next) {
-        await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(next));
+        await AsyncStorage.setItem(sessionKey, JSON.stringify(next));
       } else {
-        await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
+        await AsyncStorage.removeItem(sessionKey);
       }
     } catch {
       // Non-fatal: session simply won't survive an app restart.
     }
-  }, []);
+  }, [apiBaseUrl, clearUserWorkspace, sessionKey]);
 
   const adoptAuthResponse = useCallback(
-    async (response: AuthResponse) => {
+    async (response: AuthResponse, fresh = false) => {
       setNotice(null);
+      await openUserWorkspace(response.user, fresh);
       await persist({
         token: response.access_token,
         expiresAt: response.expires_at,
         user: response.user,
       });
-      // Pull server-side preferences, portfolio, predictions & model status now that requests are authenticated.
+      // A successful connection refreshes this account's portfolio and preferences.
       testBackendConnection().catch(() => {});
-      syncAuthenticatedWorkspace().catch(() => {});
     },
-    [persist, syncAuthenticatedWorkspace, testBackendConnection],
+    [openUserWorkspace, persist, testBackendConnection],
   );
 
   // Any authenticated request that returns 401 signs the user out.
@@ -120,18 +123,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Restore a saved session once the API base URL has been hydrated.
   useEffect(() => {
-    if (!hydrated || restoredRef.current) return;
-    restoredRef.current = true;
+    if (!hydrated || restoredRef.current === sessionKey) return;
+    restoredRef.current = sessionKey;
+    const revision = ++sessionRevision.current;
+    setAuthToken(null, apiBaseUrl);
+    setSession(null);
+    setStatus('restoring');
+    clearUserWorkspace();
 
     (async () => {
       let stored: StoredSession | null = null;
       try {
-        const raw = await AsyncStorage.getItem(SESSION_STORAGE_KEY);
+        const raw = await AsyncStorage.getItem(sessionKey);
         stored = raw ? (JSON.parse(raw) as StoredSession) : null;
       } catch {
         stored = null;
       }
 
+      if (revision !== sessionRevision.current) return;
       if (!stored?.token || !stored.user || isExpired(stored.expiresAt)) {
         if (stored) setNotice('Your session expired. Please sign in again.');
         await persist(null);
@@ -139,18 +148,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Optimistically restore so the app works offline, then re-validate.
-      setAuthToken(stored.token);
+      await openUserWorkspace(stored.user);
+      if (revision !== sessionRevision.current) return;
+      setAuthToken(stored.token, apiBaseUrl);
       setSession(stored);
       setStatus('signedIn');
       try {
         const freshUser = await fetchCurrentUser(apiBaseUrl);
+        if (revision !== sessionRevision.current) return;
         await persist({ ...stored, user: freshUser });
         syncAuthenticatedWorkspace().catch(() => {});
       } catch {
         // 401 is handled by the unauthorized handler; offline keeps the cached user.
       }
     })();
-  }, [hydrated, apiBaseUrl, persist, syncAuthenticatedWorkspace]);
+  }, [hydrated, apiBaseUrl, sessionKey, clearUserWorkspace, openUserWorkspace, persist, syncAuthenticatedWorkspace]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
@@ -167,7 +179,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: input.email.trim(),
         password: input.password,
       });
-      await adoptAuthResponse(response);
+      await adoptAuthResponse(response, true);
     },
     [apiBaseUrl, adoptAuthResponse],
   );
@@ -179,9 +191,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Still sign out locally if the server is unreachable.
     }
     setNotice(null);
-    clearUserWorkspace();
     await persist(null);
-  }, [apiBaseUrl, clearUserWorkspace, persist]);
+  }, [apiBaseUrl, persist]);
 
   const refreshUser = useCallback(async () => {
     if (!session) return;

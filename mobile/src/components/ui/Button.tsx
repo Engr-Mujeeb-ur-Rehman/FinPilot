@@ -92,8 +92,8 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: MIN_TOUCH_TARGET,
-    borderRadius: RADII.control,
+    minHeight: 48,
+    borderRadius: 24,
     borderWidth: 1,
     paddingHorizontal: 16,
     flexDirection: 'row',

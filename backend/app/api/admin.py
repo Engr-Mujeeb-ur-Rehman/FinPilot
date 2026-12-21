@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import CurrentUser, api_error, require_admin
 from app.db.database import get_connection, utc_now
-from app.schemas.auth import AdminStats, AdminUserSummary, AdminUserUpdate
+from app.schemas.auth import AdminStats, AdminUserSummary, AdminUserUpdate, LoginEvent
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
 
@@ -182,3 +182,15 @@ def delete_user(user_id: int, admin: CurrentUser = Depends(require_admin)) -> Re
             raise api_error(400, "LAST_ADMIN", "At least one active administrator must remain.")
         connection.execute("DELETE FROM users WHERE id = ?", (user_id,))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+@router.get("/login-events", response_model=list[LoginEvent])
+def list_login_events(
+    limit: int = Query(default=100, ge=1, le=200),
+    _admin: CurrentUser = Depends(require_admin),
+) -> list[LoginEvent]:
+    with get_connection() as connection:
+        rows = connection.execute(
+            "SELECT id, user_id, email, outcome, created_at FROM login_events ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [LoginEvent(**dict(row)) for row in rows]

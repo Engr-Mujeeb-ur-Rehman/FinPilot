@@ -11,6 +11,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from app.services.calendar import is_trading_day, next_trading_session
+
 FEATURE_SCHEMA_VERSION = "p1-tech-v1"
 MIN_REQUIRED_BARS = 55  # Ensures SMA-50, MACD(12,26,9), RSI-14, and 20d vol are finite
 
@@ -152,13 +154,17 @@ def build_labeled_dataset(ohlcv_by_ticker: dict[str, pd.DataFrame]) -> pd.DataFr
     """Construct a chronological, leak-free supervised dataset across tickers.
 
     ``shift(-1)`` is applied *strictly* to ``Close`` to form ``target_up`` and
-    ``next_return``; the final session of every ticker (whose next close is
-    unknown) is dropped along with warm-up rows containing NaNs.
+    ``next_return``; class zero means flat or down. The final session of every
+    ticker and rows whose next available bar is not the next expected NYSE
+    session are dropped, along with warm-up rows containing NaNs.
     """
     frames: list[pd.DataFrame] = []
     for ticker, ohlcv in ohlcv_by_ticker.items():
         if ohlcv is None or len(ohlcv) <= MIN_REQUIRED_BARS:
             continue
+        if not ohlcv.index.is_unique:
+            raise ValueError(f"{ticker} history contains duplicate sessions")
+        ohlcv = ohlcv.sort_index()
         tech = compute_technical_frame(ohlcv)
         next_close = tech["Close"].shift(-1)
         next_session = pd.Series(tech.index, index=tech.index).shift(-1)
@@ -169,6 +175,18 @@ def build_labeled_dataset(ohlcv_by_ticker: dict[str, pd.DataFrame]) -> pd.DataFr
         tech["target_up"] = (next_close > tech["Close"]).astype(float)
         required = list(MODEL_FEATURE_COLUMNS) + ["next_return", "target_session"]
         clean = tech.iloc[:-1].dropna(subset=required).copy()
+        session_dates = [pd.Timestamp(value).date().isoformat() for value in tech.index]
+        valid_label_indices = [
+            tech.index[position]
+            for position, (session_date, next_date) in enumerate(
+                zip(session_dates, session_dates[1:])
+            )
+            if is_trading_day(pd.Timestamp(session_date).date())
+            and next_date == next_trading_session(session_date)
+        ]
+        clean = clean.loc[clean.index.isin(valid_label_indices)]
+        if clean.empty:
+            continue
         clean["target_up"] = clean["target_up"].astype(int)
         frames.append(clean)
 

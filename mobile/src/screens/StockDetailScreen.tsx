@@ -1,3 +1,4 @@
+import {SegmentedControl} from '../components/ui';
 import { Feather } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -15,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Line, Rect } from 'react-native-svg';
 
 import { RiskGauge } from '../components/risk';
+import { InvestmentRisk } from '../components/InvestmentRisk';
 import {
   Badge,
   Button,
@@ -43,7 +45,13 @@ import {
   TABULAR_NUMS,
   TYPOGRAPHY,
 } from '../theme/tokens';
-import { HistoryPeriod, IndicatorKey, StockAnalysis, StockBar } from '../types/finpilot';
+import {
+  HistoryPeriod,
+  IndicatorKey,
+  SentimentUnavailableReason,
+  StockAnalysis,
+  StockBar,
+} from '../types/finpilot';
 import {
   computeAssetRiskStats,
   computeEMA,
@@ -71,11 +79,31 @@ const INDICATORS: { key: IndicatorKey; label: string }[] = [
   { key: 'MACD', label: 'MACD' },
 ];
 
+function getSentimentUnavailableMessage(reason: SentimentUnavailableReason | null): string {
+  switch (reason) {
+    case 'sample_data':
+      return 'Sample market data only; no real news or FinBERT sentiment is available.';
+    case 'model_unavailable':
+      return 'The sentiment model is unavailable. Technical analysis is still available.';
+    case 'no_valid_headlines':
+      return 'No eligible, dated headlines are available for this session.';
+    case 'service_unavailable':
+      return 'The sentiment service is temporarily unavailable. Technical analysis is still available.';
+    case 'not_configured':
+    case 'source_unavailable':
+    default:
+      return 'No approved news source is configured; sentiment is unavailable. Technical baseline only.';
+  }
+}
+
 export function StockDetailScreen({ route }: Props) {
   const ticker = route.params.ticker.trim().toUpperCase();
+  const [atlasTab,setAtlasTab]=useState<'price'|'signal'|'factors'|'risk'>('risk');
+  useEffect(() => { setAtlasTab('risk'); }, [ticker, route.params.riskRequest]);
   const { colors } = useTheme();
   const {
     apiBaseUrl,
+    holdings,
     backendStatus,
     riskTolerance,
     savePredictionSnapshot,
@@ -270,6 +298,7 @@ export function StockDetailScreen({ route }: Props) {
   return (
     <SafeAreaView edges={['bottom']} style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -292,363 +321,12 @@ export function StockDetailScreen({ route }: Props) {
           <StateView kind="loading" skeletonCount={4} />
         ) : (
           <>
-            {/* 1. Asset Risk Profile & Reference Header Card (Risk-First) */}
-            <Card>
-              <View style={styles.headerTop}>
-                <View style={styles.identityCol}>
-                  <View style={styles.tickerBadgeRow}>
-                    <Text style={[TYPOGRAPHY.screenTitle, { color: colors.textPrimary }]}>
-                      {analysis.ticker}
-                    </Text>
-                    <Badge
-                      variant={assetRisk.riskTier}
-                      icon={
-                        assetRisk.riskTier === 'low'
-                          ? 'shield'
-                          : assetRisk.riskTier === 'moderate'
-                            ? 'alert-circle'
-                            : 'alert-triangle'
-                      }
-                      label={assetRisk.riskTierLabel}
-                    />
-                  </View>
-                  <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary, marginTop: 2 }]}>
-                    {analysis.companyName}
-                  </Text>
-                </View>
-
-                <Badge
-                  variant="neutral"
-                  icon="database"
-                  label={analysis.data_status === 'sample' ? 'Sample' : analysis.source}
-                />
-              </View>
-
-              {/* Hero Risk Gauge comparing asset volatility to user's tolerance */}
-              <View style={[styles.gaugeBlock, { borderTopColor: colors.border }]}>
-                <RiskGauge
-                  annualizedVolatility={assetRisk.annualizedVolatility}
-                  riskTolerance={riskTolerance}
-                  title={`Asset Volatility (${bars.length} sessions) vs. Your Profile`}
-                />
-              </View>
-
-              {/* Secondary Reference Strip: Drawdown + Delayed Close + Session Change */}
-              <View
-                style={[
-                  styles.refStrip,
-                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-                ]}
-              >
-                <View style={styles.refCell}>
-                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
-                    Max Drawdown
-                  </Text>
-                  <Text
-                    style={[
-                      styles.refValue,
-                      TABULAR_NUMS,
-                      { color: colors.textPrimary },
-                    ]}
-                  >
-                    −{formatPercent(assetRisk.maxDrawdown, 1)}
-                  </Text>
-                </View>
-
-                <View style={[styles.vDivider, { backgroundColor: colors.border }]} />
-
-                <View style={styles.refCell}>
-                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
-                    Last Close
-                  </Text>
-                  <Text
-                    style={[
-                      styles.refValue,
-                      TABULAR_NUMS,
-                      { color: colors.textPrimary },
-                    ]}
-                  >
-                    {formatCurrency(analysis.last_completed_close, analysis.currency)}
-                  </Text>
-                </View>
-
-                <View style={[styles.vDivider, { backgroundColor: colors.border }]} />
-
-                <View style={styles.refCell}>
-                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
-                    Session Move
-                  </Text>
-                  <Text
-                    style={[
-                      styles.refValue,
-                      TABULAR_NUMS,
-                      {
-                        color:
-                          analysis.change_pct >= 0 ? colors.riskLowText : colors.riskHighText,
-                      },
-                    ]}
-                  >
-                    {analysis.change_pct >= 0 ? '▲ ' : '▼ '}
-                    {formatSignedPctValue(analysis.change_pct, 2)}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.timestampRow}>
-                <Feather
-                  name="clock"
-                  size={13}
-                  color={analysis.isStale ? colors.riskModText : colors.textMuted}
-                />
-                <Text
-                  style={[
-                    TYPOGRAPHY.metadata,
-                    TABULAR_NUMS,
-                    {
-                      color: analysis.isStale ? colors.riskModText : colors.textMuted,
-                      marginLeft: 6,
-                    },
-                  ]}
-                >
-                  Data as of: {analysis.as_of_session} (Delayed)
-                </Text>
-                {analysis.isStale ? (
-                  <Badge variant="moderate" icon="clock" label="Stale" style={{ marginLeft: 8 }} />
-                ) : null}
-              </View>
-            </Card>
-
-            {/* 2. Model Signal Card (Promoted above chart for decision-support clarity) */}
-            <Card>
-              <View style={styles.signalHeader}>
-                <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary, flex: 1 }]}>
-                  Next-Session Direction Estimate
-                </Text>
-                <Badge variant="neutral" icon="cpu" label={analysis.prediction.model_version} />
-              </View>
-
-              <View style={styles.scoreSummaryRow}>
-                <Text
-                  style={[
-                    TYPOGRAPHY.bodyStrong,
-                    TABULAR_NUMS,
-                    { color: colors.textPrimary },
-                  ]}
-                >
-                  Uncalibrated UP Score: {upPct}%
-                </Text>
-                <Badge
-                  variant={analysis.prediction.direction === 'UP' ? 'low' : 'high'}
-                  icon={analysis.prediction.direction === 'UP' ? 'arrow-up-right' : 'arrow-down-right'}
-                  label={
-                    analysis.prediction.direction === 'UP'
-                      ? '▲ Upward Estimate'
-                      : '▼ Downward Estimate'
-                  }
-                />
-              </View>
-
-              {/* Horizontal Probability Split Bar */}
-              <View
-                style={[styles.splitBarTrack, { backgroundColor: colors.surfaceSubtle }]}
-                accessibilityLabel={`Uncalibrated UP score ${upPct} percent, DOWN score ${downPct} percent`}
-              >
-                <View
-                  style={[
-                    styles.splitSegment,
-                    {
-                      flex: upPct,
-                      backgroundColor: colors.riskLowText,
-                      borderTopLeftRadius: RADII.pill,
-                      borderBottomLeftRadius: RADII.pill,
-                    },
-                  ]}
-                />
-                <View style={{ width: 2, backgroundColor: colors.surface }} />
-                <View
-                  style={[
-                    styles.splitSegment,
-                    {
-                      flex: downPct,
-                      backgroundColor: colors.riskHighText,
-                      borderTopRightRadius: RADII.pill,
-                      borderBottomRightRadius: RADII.pill,
-                    },
-                  ]}
-                />
-              </View>
-
-              <View style={styles.splitLabelsRow}>
-                <Text style={[TYPOGRAPHY.metadata, TABULAR_NUMS, { color: colors.riskLowText }]}>
-                  ▲ UP {upPct}%
-                </Text>
-                <Text style={[TYPOGRAPHY.metadata, TABULAR_NUMS, { color: colors.riskHighText }]}>
-                  ▼ DOWN {downPct}%
-                </Text>
-              </View>
-
-              <View style={[styles.signalMetaBox, { borderTopColor: colors.border }]}>
-                <MetricRow
-                  label="As-of Session"
-                  value={analysis.as_of_session}
-                  divider
-                />
-                <MetricRow
-                  label="Target Session"
-                  value={analysis.target_session}
-                  divider
-                />
-                <MetricRow
-                  label="Calibration Status"
-                  value="Uncalibrated Model Score"
-                />
-              </View>
-
-              <Button
-                label="Save Prediction Snapshot"
-                icon="bookmark"
-                onPress={handleSavePrediction}
-                fullWidth
-                style={{ marginTop: 12 }}
-              />
-
-              {saveFeedback ? (
-                <View style={styles.feedbackRow}>
-                  <Badge
-                    variant={saveFeedback.tone}
-                    icon={saveFeedback.tone === 'low' ? 'check-circle' : 'info'}
-                    label={saveFeedback.tone === 'low' ? 'Saved' : 'Recorded'}
-                  />
-                  <Text
-                    style={[
-                      TYPOGRAPHY.metadata,
-                      { color: colors.textSecondary, flex: 1, marginLeft: 8 },
-                    ]}
-                  >
-                    {saveFeedback.message}
-                  </Text>
-                </View>
-              ) : null}
-            </Card>
-
-            {/* 3. SHAP Top Drivers Card (Directly paired with Model Signal) */}
-            <Card>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded: shapExpanded }}
-                onPress={() => setShapExpanded((prev) => !prev)}
-                style={styles.collapsibleHeader}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
-                    SHAP Top Drivers
-                  </Text>
-                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 2 }]}>
-                    Why the model produced this score · Model {analysis.shap.model_version}
-                  </Text>
-                </View>
-                <Feather
-                  name={shapExpanded ? 'chevron-up' : 'chevron-down'}
-                  size={20}
-                  color={colors.textSecondary}
-                />
-              </Pressable>
-
-              {shapExpanded ? (
-                !analysis.shap.available || analysis.shap.drivers.length === 0 ? (
-                  <View
-                    style={[
-                      styles.noNewsBox,
-                      {
-                        marginTop: 12,
-                        backgroundColor: colors.surfaceSubtle,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Feather name="cpu" size={16} color={colors.textMuted} />
-                    <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary, flex: 1 }]}>
-                      Per-prediction SHAP feature attributions are scheduled for Phase P2. Model{' '}
-                      {analysis.prediction.model_version} currently serves technical baseline inference.
-                    </Text>
-                  </View>
-                ) : (
-                <View style={styles.shapList}>
-                  {analysis.shap.drivers.map((driver) => {
-                    const isPositive = driver.contribution >= 0;
-                    const ratio = Math.min(1, Math.abs(driver.contribution) / maxShapAbs);
-                    const barHalfWidth = 90;
-                    const fillWidth = Math.max(4, ratio * barHalfWidth);
-                    const rectX = isPositive ? barHalfWidth : barHalfWidth - fillWidth;
-
-                    return (
-                      <View
-                        key={driver.feature}
-                        style={[styles.shapRow, { borderTopColor: colors.border }]}
-                      >
-                        <View style={styles.shapLabelRow}>
-                          <Text
-                            style={[TYPOGRAPHY.body, { color: colors.textPrimary, flex: 1 }]}
-                            numberOfLines={1}
-                          >
-                            {driver.label}
-                          </Text>
-                          <Text
-                            style={[
-                              TYPOGRAPHY.metadata,
-                              TABULAR_NUMS,
-                              {
-                                color: isPositive ? colors.riskLowText : colors.riskHighText,
-                                fontFamily: FONT_FAMILIES.semiBold,
-                                fontWeight: '600',
-                              },
-                            ]}
-                          >
-                            {isPositive ? '+' : ''}
-                            {driver.contribution.toFixed(3)}
-                          </Text>
-                        </View>
-
-                        <View style={styles.shapBarWrap}>
-                          <Svg width={barHalfWidth * 2} height={14}>
-                            <Rect
-                              x={0}
-                              y={3}
-                              width={barHalfWidth * 2}
-                              height={8}
-                              rx={4}
-                              fill={colors.surfaceSubtle}
-                            />
-                            <Rect
-                              x={rectX}
-                              y={3}
-                              width={fillWidth}
-                              height={8}
-                              rx={4}
-                              fill={isPositive ? colors.riskLowText : colors.riskHighText}
-                            />
-                            <Line
-                              x1={barHalfWidth}
-                              y1={0}
-                              x2={barHalfWidth}
-                              y2={14}
-                              stroke={colors.textMuted}
-                              strokeWidth={1}
-                            />
-                          </Svg>
-                          <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
-                            {isPositive ? '+ UP' : '− DOWN'}
-                          </Text>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-                )
-              ) : null}
-            </Card>
-
-            {/* 4. Historical OHLCV & Technical Indicators Card */}
+<View style={{gap:6}}><Text style={[TYPOGRAPHY.screenTitle,{color:colors.textPrimary}]}>{analysis.companyName}</Text><Text style={[TYPOGRAPHY.heroMetric,{color:colors.textPrimary}]}>{formatCurrency(analysis.last_completed_close,analysis.currency)}</Text><Text style={[TYPOGRAPHY.metadata,{color:colors.textSecondary}]}>{analysis.ticker} · {analysis.data_status==='sample'?'Sample':analysis.source} · {analysis.as_of_session}{analysis.isStale?' · Stale':''}</Text></View>
+ <SegmentedControl value={atlasTab} onChange={setAtlasTab} options={[{value:'risk',label:'Your Risk'},{value:'price',label:'Price'},{value:'signal',label:'Signal'},{value:'factors',label:'Factors'}]}/>
+ <View style={atlasTab !== 'risk' ? {display:'none'} : undefined}>
+   <InvestmentRisk key={analysis.ticker} analysis={analysis} existingValue={analysis.data_status === 'sample' ? 0 : holdings.reduce((total, item) => item.ticker === analysis.ticker ? total + item.quantity * analysis.last_completed_close : total, 0)} />
+ </View>
+ {atlasTab==='price'&&<>{/* 4. Historical OHLCV & Technical Indicators Card */}
             <Card>
               <SectionHeader
                 title="Historical OHLCV & Indicators"
@@ -863,6 +541,363 @@ export function StockDetailScreen({ route }: Props) {
               ) : null}
             </Card>
 
+            {/* 1. Asset Risk Profile & Reference Header Card (Risk-First) */}
+            <Card>
+              <View style={styles.headerTop}>
+                <View style={styles.identityCol}>
+                  <View style={styles.tickerBadgeRow}>
+                    <Text style={[TYPOGRAPHY.screenTitle, { color: colors.textPrimary }]}>
+                      {analysis.ticker}
+                    </Text>
+                    <Badge
+                      variant={assetRisk.riskTier}
+                      icon={
+                        assetRisk.riskTier === 'low'
+                          ? 'shield'
+                          : assetRisk.riskTier === 'moderate'
+                            ? 'alert-circle'
+                            : 'alert-triangle'
+                      }
+                      label={assetRisk.riskTierLabel}
+                    />
+                  </View>
+                  <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary, marginTop: 2 }]}>
+                    {analysis.companyName}
+                  </Text>
+                </View>
+
+                <Badge
+                  variant="neutral"
+                  icon="database"
+                  label={analysis.data_status === 'sample' ? 'Sample' : analysis.source}
+                />
+              </View>
+
+              {/* Hero Risk Gauge comparing asset volatility to user's tolerance */}
+              <View style={[styles.gaugeBlock, { borderTopColor: colors.border }]}>
+                <RiskGauge
+                  annualizedVolatility={assetRisk.annualizedVolatility}
+                  riskTolerance={riskTolerance}
+                  title={`Historical volatility (${bars.length} sessions)`}
+                />
+              </View>
+
+              {/* Secondary Reference Strip: Drawdown + Delayed Close + Session Change */}
+              <View
+                style={[
+                  styles.refStrip,
+                  { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.refCell}>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
+                    Max Drawdown
+                  </Text>
+                  <Text
+                    style={[
+                      styles.refValue,
+                      TABULAR_NUMS,
+                      { color: colors.textPrimary },
+                    ]}
+                  >
+                    −{formatPercent(assetRisk.maxDrawdown, 1)}
+                  </Text>
+                </View>
+
+                <View style={[styles.vDivider, { backgroundColor: colors.border }]} />
+
+                <View style={styles.refCell}>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
+                    Last Close
+                  </Text>
+                  <Text
+                    style={[
+                      styles.refValue,
+                      TABULAR_NUMS,
+                      { color: colors.textPrimary },
+                    ]}
+                  >
+                    {formatCurrency(analysis.last_completed_close, analysis.currency)}
+                  </Text>
+                </View>
+
+                <View style={[styles.vDivider, { backgroundColor: colors.border }]} />
+
+                <View style={styles.refCell}>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
+                    Session Move
+                  </Text>
+                  <Text
+                    style={[
+                      styles.refValue,
+                      TABULAR_NUMS,
+                      {
+                        color:
+                          analysis.change_pct >= 0 ? colors.riskLowText : colors.riskHighText,
+                      },
+                    ]}
+                  >
+                    {analysis.change_pct >= 0 ? '▲ ' : '▼ '}
+                    {formatSignedPctValue(analysis.change_pct, 2)}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.timestampRow}>
+                <Feather
+                  name="clock"
+                  size={13}
+                  color={analysis.isStale ? colors.riskModText : colors.textMuted}
+                />
+                <Text
+                  style={[
+                    TYPOGRAPHY.metadata,
+                    TABULAR_NUMS,
+                    {
+                      color: analysis.isStale ? colors.riskModText : colors.textMuted,
+                      marginLeft: 6,
+                    },
+                  ]}
+                >
+                  Data as of: {analysis.as_of_session} (Delayed)
+                </Text>
+                {analysis.isStale ? (
+                  <Badge variant="moderate" icon="clock" label="Stale" style={{ marginLeft: 8 }} />
+                ) : null}
+              </View>
+            </Card>
+
+</>}{atlasTab==='signal'&&<>{/* 2. Model Signal Card (Promoted above chart for decision-support clarity) */}
+            <Card style={{backgroundColor:colors.accentSoft}}>
+              <View style={styles.signalHeader}>
+                <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary, flex: 1 }]}>
+                  Next-Session Direction Estimate
+                </Text>
+                <Badge variant="neutral" icon="cpu" label={analysis.prediction.model_version} />
+              </View>
+
+              <View style={styles.scoreSummaryRow}>
+                <Text
+                  style={[
+                    TYPOGRAPHY.bodyStrong,
+                    TABULAR_NUMS,
+                    { color: colors.textPrimary },
+                  ]}
+                >
+                  Uncalibrated UP Score: {upPct}%
+                </Text>
+                <Badge
+                  variant={analysis.prediction.direction === 'UP' ? 'low' : 'high'}
+                  icon={analysis.prediction.direction === 'UP' ? 'arrow-up-right' : 'arrow-down-right'}
+                  label={
+                    analysis.prediction.direction === 'UP'
+                      ? '▲ Upward Estimate'
+                      : '▼ Downward Estimate'
+                  }
+                />
+              </View>
+
+              {/* Horizontal Probability Split Bar */}
+              <View
+                style={[styles.splitBarTrack, { backgroundColor: colors.surfaceSubtle }]}
+                accessibilityLabel={`Uncalibrated UP score ${upPct} percent, DOWN score ${downPct} percent`}
+              >
+                <View
+                  style={[
+                    styles.splitSegment,
+                    {
+                      flex: upPct,
+                      backgroundColor: colors.riskLowText,
+                      borderTopLeftRadius: RADII.pill,
+                      borderBottomLeftRadius: RADII.pill,
+                    },
+                  ]}
+                />
+                <View style={{ width: 2, backgroundColor: colors.surface }} />
+                <View
+                  style={[
+                    styles.splitSegment,
+                    {
+                      flex: downPct,
+                      backgroundColor: colors.riskHighText,
+                      borderTopRightRadius: RADII.pill,
+                      borderBottomRightRadius: RADII.pill,
+                    },
+                  ]}
+                />
+              </View>
+
+              <View style={styles.splitLabelsRow}>
+                <Text style={[TYPOGRAPHY.metadata, TABULAR_NUMS, { color: colors.riskLowText }]}>
+                  ▲ UP {upPct}%
+                </Text>
+                <Text style={[TYPOGRAPHY.metadata, TABULAR_NUMS, { color: colors.riskHighText }]}>
+                  ▼ DOWN {downPct}%
+                </Text>
+              </View>
+
+              <View style={[styles.signalMetaBox, { borderTopColor: colors.border }]}>
+                <MetricRow
+                  label="As-of Session"
+                  value={analysis.as_of_session}
+                  divider
+                />
+                <MetricRow
+                  label="Target Session"
+                  value={analysis.target_session}
+                  divider
+                />
+                <MetricRow
+                  label="Calibration Status"
+                  value="Uncalibrated Model Score"
+                />
+              </View>
+
+              <Button
+                label="Save Prediction Snapshot"
+                icon="bookmark"
+                onPress={handleSavePrediction}
+                fullWidth
+                style={{ marginTop: 12 }}
+              />
+
+              {saveFeedback ? (
+                <View style={styles.feedbackRow}>
+                  <Badge
+                    variant={saveFeedback.tone}
+                    icon={saveFeedback.tone === 'low' ? 'check-circle' : 'info'}
+                    label={saveFeedback.tone === 'low' ? 'Saved' : 'Recorded'}
+                  />
+                  <Text
+                    style={[
+                      TYPOGRAPHY.metadata,
+                      { color: colors.textSecondary, flex: 1, marginLeft: 8 },
+                    ]}
+                  >
+                    {saveFeedback.message}
+                  </Text>
+                </View>
+              ) : null}
+            </Card>
+
+</>}{atlasTab==='factors'&&<>{/* 3. SHAP Top Drivers Card (Directly paired with Model Signal) */}
+            <Card>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: shapExpanded }}
+                onPress={() => setShapExpanded((prev) => !prev)}
+                style={styles.collapsibleHeader}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[TYPOGRAPHY.sectionHeader, { color: colors.textPrimary }]}>
+                    SHAP Top Drivers
+                  </Text>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 2 }]}>
+                    Why the model produced this score · Model {analysis.shap.model_version}
+                  </Text>
+                </View>
+                <Feather
+                  name={shapExpanded ? 'chevron-up' : 'chevron-down'}
+                  size={20}
+                  color={colors.textSecondary}
+                />
+              </Pressable>
+
+              {shapExpanded ? (
+                !analysis.shap.available || analysis.shap.drivers.length === 0 ? (
+                  <View
+                    style={[
+                      styles.noNewsBox,
+                      {
+                        marginTop: 12,
+                        backgroundColor: colors.surfaceSubtle,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <Feather name="cpu" size={16} color={colors.textMuted} />
+                    <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary, flex: 1 }]}>
+                      Per-prediction SHAP feature attributions are scheduled for Phase P2. Model{' '}
+                      {analysis.prediction.model_version} currently serves technical baseline inference.
+                    </Text>
+                  </View>
+                ) : (
+                <View style={styles.shapList}>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginBottom: 8 }]}>Contributions are in model log-odds, not probability points. They describe this score, not what caused the market to move.</Text>
+                  {analysis.shap.drivers.map((driver) => {
+                    const isPositive = driver.contribution >= 0;
+                    const ratio = Math.min(1, Math.abs(driver.contribution) / maxShapAbs);
+                    const barHalfWidth = 90;
+                    const fillWidth = Math.max(4, ratio * barHalfWidth);
+                    const rectX = isPositive ? barHalfWidth : barHalfWidth - fillWidth;
+
+                    return (
+                      <View
+                        key={driver.feature}
+                        style={[styles.shapRow, { borderTopColor: colors.border }]}
+                      >
+                        <View style={styles.shapLabelRow}>
+                          <Text
+                            style={[TYPOGRAPHY.body, { color: colors.textPrimary, flex: 1 }]}
+                            numberOfLines={1}
+                          >
+                            {driver.label}
+                          </Text>
+                          <Text
+                            style={[
+                              TYPOGRAPHY.metadata,
+                              TABULAR_NUMS,
+                              {
+                                color: isPositive ? colors.riskLowText : colors.riskHighText,
+                                fontFamily: FONT_FAMILIES.semiBold,
+                                fontWeight: '600',
+                              },
+                            ]}
+                          >
+                            {isPositive ? '+' : ''}
+                            {driver.contribution.toFixed(3)}
+                          </Text>
+                        </View>
+
+                        <View style={styles.shapBarWrap}>
+                          <Svg width={barHalfWidth * 2} height={14}>
+                            <Rect
+                              x={0}
+                              y={3}
+                              width={barHalfWidth * 2}
+                              height={8}
+                              rx={4}
+                              fill={colors.surfaceSubtle}
+                            />
+                            <Rect
+                              x={rectX}
+                              y={3}
+                              width={fillWidth}
+                              height={8}
+                              rx={4}
+                              fill={isPositive ? colors.riskLowText : colors.riskHighText}
+                            />
+                            <Line
+                              x1={barHalfWidth}
+                              y1={0}
+                              x2={barHalfWidth}
+                              y2={14}
+                              stroke={colors.textMuted}
+                              strokeWidth={1}
+                            />
+                          </Svg>
+                          <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
+                            {isPositive ? '+ UP' : '− DOWN'}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+                )
+              ) : null}
+            </Card>
+
             {/* 5. Market News & Sentiment Card */}
             <Card>
               <View style={styles.signalHeader}>
@@ -885,11 +920,11 @@ export function StockDetailScreen({ route }: Props) {
                           ? 'trending-down'
                           : 'minus'
                     }
-                    label={`${analysis.sentiment.label} (${analysis.sentiment.score !== undefined ? (analysis.sentiment.score >= 0 ? '+' : '') + analysis.sentiment.score.toFixed(2) : '0.00'})`}
+                    label={`${analysis.sentiment.label} (${analysis.sentiment.score === null ? 'n/a' : (analysis.sentiment.score >= 0 ? '+' : '') + analysis.sentiment.score.toFixed(2)})`}
                     tabular
                   />
                 ) : (
-                  <Badge variant="neutral" icon="file-text" label="Baseline Only" />
+                  <Badge variant="neutral" icon="file-text" label="Sentiment Unavailable" />
                 )}
               </View>
 
@@ -902,14 +937,21 @@ export function StockDetailScreen({ route }: Props) {
                 >
                   <Feather name="file-text" size={16} color={colors.textMuted} />
                   <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary, flex: 1 }]}>
-                    No dated headlines available for this session — technical baseline only.
+                    {getSentimentUnavailableMessage(analysis.sentiment.reason)}
                   </Text>
                 </View>
               ) : (
                 <View style={styles.headlinesList}>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
+                    {analysis.sentiment.headline_count} dated headlines from a local import · {analysis.sentiment.model}{' '}
+                    {analysis.sentiment.model_revision} · as of {analysis.sentiment.as_of_session}
+                  </Text>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
+                    Sentiment describes headline tone, not the probability of a stock-price move.
+                  </Text>
                   {analysis.sentiment.headlines.map((headline, idx) => (
                     <View
-                      key={headline.id}
+                      key={headline.provider_id ?? `${headline.ticker}-${headline.published_at}-${idx}`}
                       style={[
                         styles.headlineRow,
                         idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
@@ -930,27 +972,33 @@ export function StockDetailScreen({ route }: Props) {
                         </Text>
                         <Badge
                           variant={
-                            headline.sentiment === 'Bullish'
+                            headline.label === 'Bullish'
                               ? 'low'
-                              : headline.sentiment === 'Bearish'
+                              : headline.label === 'Bearish'
                                 ? 'high'
                                 : 'neutral'
                           }
                           icon={
-                            headline.sentiment === 'Bullish'
+                            headline.label === 'Bullish'
                               ? 'arrow-up'
-                              : headline.sentiment === 'Bearish'
+                              : headline.label === 'Bearish'
                                 ? 'arrow-down'
                                 : 'minus'
                           }
-                          label={headline.sentiment}
+                          label={headline.label}
                         />
+                        <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
+                          Positive {headline.probabilities.positive.toFixed(2)} · Neutral{' '}
+                          {headline.probabilities.neutral.toFixed(2)} · Negative{' '}
+                          {headline.probabilities.negative.toFixed(2)}
+                        </Text>
                       </View>
                     </View>
                   ))}
                 </View>
               )}
             </Card>
+            </>}
           </>
         )}
 

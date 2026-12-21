@@ -1,7 +1,6 @@
 import {
   HoldingItem,
   ModelVersionRecord,
-  NewsHeadline,
   SavedPrediction,
   ShapDriver,
   SimilarHistoricalCase,
@@ -220,75 +219,6 @@ export function getSampleWatchlist(): StockSummary[] {
   return WATCHLIST_SEEDS.map((item) => getSampleStockSummary(item.ticker)!);
 }
 
-const SAMPLE_HEADLINES: Record<string, NewsHeadline[]> = {
-  AAPL: [
-    {
-      id: 'hl-aapl-1',
-      title: 'Services segment margin expansion supports quarterly cash flow outlook',
-      source: 'Reuters',
-      published_at: '2026-12-03 16:40 UTC',
-      sentiment: 'Bullish',
-    },
-    {
-      id: 'hl-aapl-2',
-      title: 'Supply-chain lead times stabilize across flagship hardware lines',
-      source: 'Bloomberg',
-      published_at: '2026-12-03 13:15 UTC',
-      sentiment: 'Neutral',
-    },
-  ],
-  MSFT: [
-    {
-      id: 'hl-msft-1',
-      title: 'Enterprise cloud utilization remains steady despite measured capex guidance',
-      source: 'Financial Times',
-      published_at: '2026-12-03 15:20 UTC',
-      sentiment: 'Bullish',
-    },
-    {
-      id: 'hl-msft-2',
-      title: 'Analysts review software seat renewal pace heading into year-end',
-      source: 'MarketWatch',
-      published_at: '2026-12-02 20:05 UTC',
-      sentiment: 'Neutral',
-    },
-  ],
-  NVDA: [
-    {
-      id: 'hl-nvda-1',
-      title: 'Semiconductor index consolidates after elevated quarterly volatility',
-      source: 'Reuters',
-      published_at: '2026-12-03 17:10 UTC',
-      sentiment: 'Bearish',
-    },
-    {
-      id: 'hl-nvda-2',
-      title: 'Data center backlog commentary keeps medium-term demand balanced',
-      source: 'WSJ',
-      published_at: '2026-12-03 11:45 UTC',
-      sentiment: 'Neutral',
-    },
-  ],
-  JPM: [
-    {
-      id: 'hl-jpm-1',
-      title: 'Net interest income guidance holds steady amid flat yield curve',
-      source: 'Bloomberg',
-      published_at: '2026-12-03 14:30 UTC',
-      sentiment: 'Bullish',
-    },
-  ],
-  AMZN: [
-    {
-      id: 'hl-amzn-1',
-      title: 'Retail fulfillment cost efficiencies offset softer discretionary mix',
-      source: 'Reuters',
-      published_at: '2026-12-03 18:05 UTC',
-      sentiment: 'Neutral',
-    },
-  ],
-};
-
 export function buildStockAnalysisFromBars(
   ticker: string,
   bars: StockBar[],
@@ -352,22 +282,6 @@ export function buildStockAnalysisFromBars(
     },
   ];
 
-  const headlines = SAMPLE_HEADLINES[upper] ?? [];
-  const hasNews = headlines.length > 0;
-  let sentimentLabel: 'Bullish' | 'Neutral' | 'Bearish' = 'Neutral';
-  let sentimentScore = 0.04;
-  if (hasNews) {
-    const bullishCount = headlines.filter((h) => h.sentiment === 'Bullish').length;
-    const bearishCount = headlines.filter((h) => h.sentiment === 'Bearish').length;
-    if (bullishCount > bearishCount) {
-      sentimentLabel = 'Bullish';
-      sentimentScore = 0.34;
-    } else if (bearishCount > bullishCount) {
-      sentimentLabel = 'Bearish';
-      sentimentScore = -0.28;
-    }
-  }
-
   return {
     ticker: upper,
     companyName,
@@ -400,18 +314,19 @@ export function buildStockAnalysisFromBars(
       model_version: 'v0.1',
       drivers: shapDrivers,
     },
-    sentiment: hasNews
-      ? {
-          available: true,
-          label: sentimentLabel,
-          score: sentimentScore,
-          model: 'FinBERT (session headlines)',
-          headlines,
-        }
-      : {
-          available: false,
-          headlines: [],
-        },
+    sentiment: {
+      available: false,
+      status: 'unavailable',
+      reason: dataStatus === 'sample' ? 'sample_data' : 'source_unavailable',
+      label: null,
+      score: null,
+      headline_count: 0,
+      model: null,
+      model_revision: null,
+      as_of_session: last.session,
+      retrieved_at: null,
+      headlines: [],
+    },
   };
 }
 

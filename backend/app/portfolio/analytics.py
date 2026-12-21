@@ -118,7 +118,7 @@ def analyze_portfolio(
 
     returns_df = aligned_prices.pct_change().dropna(how="any")
     cov_daily = returns_df.cov().to_numpy(dtype=float)
-    corr_matrix = returns_df.corr().fillna(0.0).to_numpy(dtype=float)
+    corr_matrix = returns_df.corr().fillna(0.0).to_numpy(dtype=float, copy=True)
     # Ensure diagonal of correlation is 1.0 even for zero-variance synthetic series
     np.fill_diagonal(corr_matrix, 1.0)
 

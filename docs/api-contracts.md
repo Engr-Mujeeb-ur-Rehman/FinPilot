@@ -9,7 +9,7 @@
 
 - Prices include `currency`, `source`, `as_of_session` and `retrieved_at`; do **not** claim live quote.
 - `probability_up` (0..1) is a model probability **estimate**; if not calibrated, set `calibrated: false` and label it honestly.
-- Optional sentiment/SHAP is `null` or `available: false` instead of made-up values.
+- Sentiment must be an explicit typed available/unavailable result; SHAP may be `null` or unavailable instead of made-up values.
 - `GET` endpoints must not create persisted prediction records. `POST /predictions` saves a prediction.
 - API changes require updating this document, TypeScript interfaces and both reviewers' approval.
 
@@ -37,7 +37,8 @@ Use: `400` invalid request, `404` absent resource/ticker, `409` conflicting writ
 | GET | `/stocks/{ticker}/analysis` | compute read-only analysis preview | P1 |
 | POST | `/predictions` | persist model score + immutable feature snapshot | P1 |
 | GET | `/predictions/history?limit=20` | previous saved predictions | P1/P2 |
-| GET | `/models/status` | current model version and evaluation data | P1/P2 |
+| GET | `/experiences/similar?prediction_id=42&limit=5` | earlier resolved cases from the authenticated user's history | P2 |
+| GET | `/models/status` | current version, evaluation data, and release monitoring | P1/P3 |
 | GET | `/preferences` | local demo user profile | P1 |
 | PUT | `/preferences` | update demo risk level | P1 |
 | POST | `/portfolios` | create portfolio | P1 |
@@ -50,7 +51,7 @@ Use: `400` invalid request, `404` absent resource/ticker, `409` conflicting writ
 | POST | `/predictions/evaluate` | **local maintainer-only** batch labeling trigger, not public | P2 |
 | GET | `/predictions/{id}` | saved record and outcome, if any | P2 |
 
-All routes above are **design contracts, not implemented endpoints**.
+The model-status response includes `monitoring` with the previous version, latest candidate version and status, last candidate evaluation time, and last release change. Empty fields are null before the corresponding event. Promotion and rollback are local maintainer commands.
 
 ## 3. Example payloads (illustrative fake values, NOT actual predictions)
 
@@ -94,13 +95,27 @@ All routes above are **design contracts, not implemented endpoints**.
     "model_score_label": "Uncalibrated model probability estimate"
   },
   "technical": {"rsi_14": 54.2, "macd": 0.3},
-  "sentiment": null,
+  "sentiment": {
+    "available": false,
+    "status": "unavailable",
+    "reason": "source_unavailable",
+    "label": null,
+    "score": null,
+    "headline_count": 0,
+    "model": null,
+    "model_revision": null,
+    "as_of_session": "2026-10-16",
+    "retrieved_at": null,
+    "headlines": []
+  },
   "explanation": null,
   "retrieved_at": "2026-10-19T10:00:00Z"
 }
 ```
 
-`sentiment: null`/`explanation: null` are valid until P2 integrations. `target_session` must be calculated using the exchange's next available trading session, **not a simple calendar-day increment**.
+Sentiment includes an explicit status and controlled reason. Available results include the FinBERT revision, as-of session, retrieval time, publisher, ticker, publication time and per-headline probabilities. The local import accepts headlines from seven days before the official NYSE close through the close itself. XGBoost predictions may include an explanation in log-odds. Unsupported models return `explanation: null`.
+
+`historical_loss_fractions` contains the largest close-to-entry loss in each valid 20-session window that ends by the analysis session. The app combines these fractions with the user's position size, available cash, loss budget, and optional recent sentiment on-device.
 
 ### 3.4 `POST /predictions`
 

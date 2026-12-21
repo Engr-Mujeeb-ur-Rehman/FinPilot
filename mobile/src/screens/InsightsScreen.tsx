@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import {AtlasHeader,AtlasRow} from '../components/Atlas';
+import {Button} from '../components/ui';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,7 +15,9 @@ import {
   StateView,
 } from '../components/ui';
 import { useAppData } from '../context/AppDataContext';
-import { MODEL_VERSION_HISTORY, SIMILAR_HISTORICAL_CASES } from '../data/sampleData';
+import { MODEL_VERSION_HISTORY } from '../data/sampleData';
+import { fetchSimilarExperiences } from '../services/api';
+import { SimilarHistoricalCase } from '../types/finpilot';
 import { useTheme } from '../theme/ThemeContext';
 import {
   FONT_FAMILIES,
@@ -32,13 +36,41 @@ import {
 type OutcomeFilter = 'all' | 'resolved' | 'pending';
 
 export function InsightsScreen() {
+  const [atlasView,setAtlasView]=useState<'overview'|'evaluation'|'history'|'models'|'historical'>('overview');
   const { colors } = useTheme();
-  const { hydrated, backendStatus, predictions, modelsStatus, testBackendConnection } =
+  const { hydrated, apiBaseUrl, backendStatus, predictions, modelsStatus, testBackendConnection } =
     useAppData();
   const [filter, setFilter] = useState<OutcomeFilter>('all');
+  const [similarCases, setSimilarCases] = useState<SimilarHistoricalCase[]>([]);
+  const [similarLoading, setSimilarLoading] = useState(false);
+  const latestPredictionId = useMemo(() => {
+    const latest = predictions.find((item) => Number.isInteger(Number(item.id)) && Number(item.id) > 0);
+    return latest ? Number(latest.id) : null;
+  }, [predictions]);
 
-  const metrics = useMemo(() => computeResolvedMetrics(predictions), [predictions]);
-  const activeVersionLabel = modelsStatus?.active_model_version ?? 'xgb-p1-v1';
+  useEffect(() => {
+    if (atlasView !== 'historical' || backendStatus !== 'connected' || latestPredictionId === null) {
+      setSimilarCases([]);
+      return;
+    }
+    let active = true;
+    setSimilarLoading(true);
+    fetchSimilarExperiences(apiBaseUrl, latestPredictionId)
+      .then((rows) => { if (active) setSimilarCases(rows); })
+      .catch(() => { if (active) setSimilarCases([]); })
+      .finally(() => { if (active) setSimilarLoading(false); });
+    return () => { active = false; };
+  }, [atlasView, apiBaseUrl, backendStatus, latestPredictionId]);
+
+  const activeVersionLabel = modelsStatus?.active_model_version ?? 'Unavailable';
+  const monitoredPredictions = useMemo(
+    () => predictions.filter((item) => /^\d+$/.test(item.id) && item.model_version === modelsStatus?.active_model_version),
+    [predictions, modelsStatus?.active_model_version],
+  );
+  const metrics = useMemo(() => computeResolvedMetrics(monitoredPredictions), [monitoredPredictions]);
+  const correctCount = monitoredPredictions.filter((item) => item.outcome_status === 'correct').length;
+  const incorrectCount = metrics.resolvedCount - correctCount;
+  const release = modelsStatus?.monitoring;
   const activeBackendModel = useMemo(
     () => modelsStatus?.models.find((m) => m.status === 'active') ?? null,
     [modelsStatus],
@@ -64,16 +96,10 @@ export function InsightsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.titleBlock}>
-          <Text style={[TYPOGRAPHY.screenTitle, { color: colors.textPrimary }]}>
-            Insights
-          </Text>
-          <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted, marginTop: 2 }]}>
-            Model evaluation, resolved prediction outcomes & historical analogs
-          </Text>
-        </View>
-
-        <OfflineBanner
+<AtlasHeader title={atlasView==='overview'?'Insights':atlasView==='history'?'Prediction history':atlasView==='evaluation'?'Model evaluation':atlasView==='models'?'Model versions':'Historical cases'}/>
+ {atlasView!=='overview'&&<Button label="Back to insights" variant="secondary" onPress={()=>setAtlasView('overview')}/>}
+ {atlasView==='overview'&&<><Card style={{backgroundColor:colors.accentSoft,gap:8}}><Text style={[TYPOGRAPHY.body,{color:colors.textPrimary}]}>Learning from outcomes</Text><Text style={[TYPOGRAPHY.heroMetric,{color:colors.textPrimary}]}>{metrics.accuracy!==null?formatPercent(metrics.accuracy,1):'Awaiting results'}</Text><Text style={[TYPOGRAPHY.body,{color:colors.textSecondary}]}>{metrics.resolvedCount} resolved live predictions · {metrics.pendingCount} pending</Text></Card><Card><AtlasRow title="Prediction history" detail={predictions.length+' saved snapshots'} onPress={()=>setAtlasView('history')}/><AtlasRow title="Model evaluation" detail="Accuracy, F1 and holdout results" onPress={()=>setAtlasView('evaluation')}/><AtlasRow title="Model versions" detail="Promotion and calibration history" onPress={()=>setAtlasView('models')}/><AtlasRow title="Historical cases" detail="Similar resolved predictions" onPress={()=>setAtlasView('historical')}/></Card></>}
+         <OfflineBanner
           visible={backendStatus === 'offline'}
           onRetry={() => {
             testBackendConnection();
@@ -84,11 +110,11 @@ export function InsightsScreen() {
           <StateView kind="loading" skeletonCount={3} />
         ) : (
           <>
-            {/* 1. Evaluation Metrics Card */}
+{atlasView==='evaluation'&&<>{/* 1. Evaluation Metrics Card */}
             <Card>
               <SectionHeader
                 title="Evaluation Metrics"
-                subtitle="Computed from resolved live outcomes only."
+                subtitle="Active model outcomes from your saved server predictions"
                 metadata={`Active: ${activeVersionLabel}`}
               />
 
@@ -154,6 +180,18 @@ export function InsightsScreen() {
                 </View>
               </View>
 
+              {metrics.resolvedCount > 0 && (
+                <View style={{ gap: 6, marginTop: 12 }}>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary }]}>
+                    {correctCount} correct · {incorrectCount} incorrect
+                  </Text>
+                  <View accessibilityRole="image" accessibilityLabel={`${correctCount} correct and ${incorrectCount} incorrect`} style={{ height: 9, flexDirection: 'row', overflow: 'hidden', borderRadius: 5 }}>
+                    {correctCount > 0 && <View style={{ flex: correctCount, backgroundColor: colors.riskLowText }} />}
+                    {incorrectCount > 0 && <View style={{ flex: incorrectCount, backgroundColor: colors.riskHighText }} />}
+                  </View>
+                </View>
+              )}
+
               <Text style={[TYPOGRAPHY.metadata, TABULAR_NUMS, { color: colors.textMuted, marginTop: 10 }]}>
                 {metrics.resolvedCount === 0
                   ? `Insufficient resolved live outcomes yet (${metrics.pendingCount} pending next-session close).`
@@ -181,7 +219,8 @@ export function InsightsScreen() {
               ) : null}
             </Card>
 
-            {/* 2. Prediction Outcome History */}
+</>}
+{atlasView==='history'&&<>{/* 2. Prediction Outcome History */}
             <View style={styles.sectionBlock}>
               <SectionHeader
                 title="Prediction Outcome History"
@@ -264,12 +303,23 @@ export function InsightsScreen() {
               )}
             </View>
 
-            {/* 3. Model Version & Promotion Log */}
+</>}
+{atlasView==='models'&&<>{/* 3. Model Version & Promotion Log */}
             <View style={styles.sectionBlock}>
               <SectionHeader
                 title="Model Version & Promotion Log"
                 subtitle="Chronological artifact registry and calibration status"
               />
+
+              <Card>
+                <MetricRow label="Active model" value={activeVersionLabel} divider />
+                <MetricRow label="Previous model" value={release?.previous_version ?? 'None recorded'} divider />
+                <MetricRow label="Latest candidate" value={release?.candidate_version ?? 'None evaluated'} divider />
+                <MetricRow label="Learning status" value={release?.candidate_status === 'candidate' ? 'Awaiting review' : (release?.candidate_status ?? 'Idle')} divider />
+                <MetricRow label="Last evaluation" value={release?.last_evaluated_at?.slice(0, 10) ?? '—'} divider />
+                <MetricRow label="Last release change" value={release?.last_release_at?.slice(0, 10) ?? '—'} />
+                <Button label="Refresh model status" variant="secondary" onPress={() => { void testBackendConnection(); }} />
+              </Card>
 
               <Card style={{ paddingVertical: 6 }}>
                 {(modelsStatus && modelsStatus.models.length > 0
@@ -339,15 +389,18 @@ export function InsightsScreen() {
               </Card>
             </View>
 
-            {/* 4. Similar Historical Cases (FAISS Nearest Neighbors) */}
+</>}
+{atlasView==='historical'&&<>{/* 4. Similar Historical Cases */}
             <View style={styles.sectionBlock}>
               <SectionHeader
                 title="Similar Historical Cases"
-                subtitle="FAISS nearest-neighbor technical feature matches"
+                subtitle="Resolved predictions from your account with similar technical features"
               />
 
               <View style={styles.listGap}>
-                {SIMILAR_HISTORICAL_CASES.map((item) => {
+                {similarLoading && <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>Finding similar cases…</Text>}
+                {!similarLoading && similarCases.length === 0 && <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>No earlier resolved predictions are available yet. Save predictions and revisit after their outcomes are known.</Text>}
+                {similarCases.map((item) => {
                   const isUp = item.realized_direction === 'UP';
                   return (
                     <Card key={item.id}>
@@ -385,13 +438,14 @@ export function InsightsScreen() {
                           { color: colors.textMuted, marginTop: 6 },
                         ]}
                       >
-                        Cosine similarity: {formatPercent(item.similarity_score, 0)} · Realized outcome only, not a guarantee
+                        Feature similarity: {formatPercent(item.similarity_score, 0)} · Realized outcome only, not a guarantee
                       </Text>
                     </Card>
                   );
                 })}
               </View>
             </View>
+            </>}
           </>
         )}
 

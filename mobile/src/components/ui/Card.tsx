@@ -16,7 +16,7 @@ export function Card({ children, style, onPress, accessibilityLabel }: CardProps
   const baseStyle: ViewStyle = {
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderWidth: 1,
+    borderWidth: 0,
     borderRadius: RADII.card,
     padding: SPACING.cardPadding,
   };

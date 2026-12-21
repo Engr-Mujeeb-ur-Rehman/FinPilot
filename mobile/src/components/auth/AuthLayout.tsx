@@ -50,7 +50,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
             </Text>
 
             <View
-              style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              style={[styles.formCard, { backgroundColor: colors.background, borderColor: colors.background }]}
             >
               {children}
             </View>
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: SPACING.screenHorizontal,
-    paddingVertical: 24,
+    paddingVertical: 40,
   },
   column: {
     width: '100%',
@@ -108,9 +108,9 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   formCard: {
-    borderWidth: 1,
+    borderWidth: 0,
     borderRadius: RADII.card,
-    padding: SPACING.cardPadding + 4,
+    padding: 0,
     gap: 16,
   },
   footer: {

@@ -34,7 +34,7 @@ export function ServerSettingsPanel() {
   const save = async () => {
     const trimmed = urlInput.trim();
     if (!/^https?:\/\/.+/.test(trimmed)) {
-      setError('Enter a full URL, e.g. http://192.168.0.106:8000/api/v1');
+      setError('Enter a full URL, e.g. http://192.168.1.3:8000/api/v1');
       return;
     }
     setError(null);
@@ -76,7 +76,7 @@ export function ServerSettingsPanel() {
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
-            placeholder="http://192.168.0.106:8000/api/v1"
+            placeholder="http://192.168.1.3:8000/api/v1"
             error={error}
             hint="Use your computer's LAN IP on a phone; 127.0.0.1 works in the web browser."
           />

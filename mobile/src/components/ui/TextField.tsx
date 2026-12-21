@@ -25,7 +25,9 @@ interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   containerStyle?: StyleProp<ViewStyle>;
 }
 
-export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField(
+export type TextInputHandle = React.ComponentRef<typeof TextInput>;
+
+export const TextField = forwardRef<TextInputHandle, TextFieldProps>(function TextField(
   { label, icon, error, hint, password = false, containerStyle, onFocus, onBlur, ...inputProps },
   ref,
 ) {
@@ -41,7 +43,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
       <View
         style={[
           styles.inputRow,
-          { backgroundColor: colors.surfaceSubtle, borderColor },
+          { backgroundColor: colors.surface, borderColor },
           focused && !error && styles.focused,
         ]}
       >
@@ -62,7 +64,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
             setFocused(false);
             onBlur?.(e);
           }}
-          style={[TYPOGRAPHY.body, styles.input, { color: colors.textPrimary }]}
+          style={[TYPOGRAPHY.body, {fontSize:16}, styles.input, { color: colors.textPrimary }]}
         />
         {password ? (
           <Pressable
