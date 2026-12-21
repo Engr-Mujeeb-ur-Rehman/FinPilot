@@ -25,7 +25,9 @@ interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   containerStyle?: StyleProp<ViewStyle>;
 }
 
-export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField(
+export type TextInputHandle = React.ComponentRef<typeof TextInput>;
+
+export const TextField = forwardRef<TextInputHandle, TextFieldProps>(function TextField(
   { label, icon, error, hint, password = false, containerStyle, onFocus, onBlur, ...inputProps },
   ref,
 ) {

@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import {
@@ -26,15 +27,55 @@ import {
 import { COMPANY_LOOKUP } from '../data/sampleData';
 import { isSessionStale } from '../utils/finance';
 
-export const DEFAULT_LAN_API_BASE_URL = 'http://192.168.0.106:8000/api/v1';
+export const DEFAULT_LAN_API_BASE_URL = 'http://192.168.1.3:8000/api/v1';
 export const DEFAULT_WEB_API_BASE_URL = 'http://127.0.0.1:8000/api/v1';
 
+function detectExpoLanHost(): string | null {
+  const hostUri =
+    Constants.expoConfig?.hostUri ??
+    (
+      Constants as unknown as {
+        manifest2?: { extra?: { expoClient?: { hostUri?: string } } };
+      }
+    ).manifest2?.extra?.expoClient?.hostUri;
+
+  if (!hostUri) return null;
+  const host = hostUri.split(':')[0]?.trim();
+  if (!host || host === 'localhost' || host === '127.0.0.1' || host.endsWith('.exp.direct')) {
+    return null;
+  }
+  return host;
+}
+
 export function getDefaultApiBaseUrl(): string {
-  return Platform.OS === 'web' ? DEFAULT_WEB_API_BASE_URL : DEFAULT_LAN_API_BASE_URL;
+  const envUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
+  if (envUrl && envUrl.trim().length > 0) {
+    return normalizeBaseUrl(envUrl);
+  }
+
+  if (Platform.OS === 'web') {
+    if (
+      typeof window !== 'undefined' &&
+      window.location?.hostname &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1'
+    ) {
+      return `http://${window.location.hostname}:8000/api/v1`;
+    }
+    return DEFAULT_WEB_API_BASE_URL;
+  }
+
+  const detectedHost = detectExpoLanHost();
+  return detectedHost ? `http://${detectedHost}:8000/api/v1` : DEFAULT_LAN_API_BASE_URL;
 }
 
 export function normalizeBaseUrl(raw: string): string {
-  return raw.trim().replace(/\/+$/, '');
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  // Auto-append /api/v1 if the user entered only scheme://host[:port]
+  if (/^https?:\/\/[^/]+$/i.test(trimmed)) {
+    return `${trimmed}/api/v1`;
+  }
+  return trimmed;
 }
 
 export class ApiRequestError extends Error {
@@ -54,11 +95,11 @@ export class ApiRequestError extends Error {
 // --- Auth token plumbing -----------------------------------------------------
 // The AuthContext owns the token; every request made through fetchJson
 // automatically carries it, so existing callers need no changes.
-let authToken: string | null = null;
+let authSession: { token: string; baseUrl: string } | null = null;
 let unauthorizedHandler: ((code?: string) => void) | null = null;
 
-export function setAuthToken(token: string | null): void {
-  authToken = token;
+export function setAuthToken(token: string | null, baseUrl: string): void {
+  authSession = token ? { token, baseUrl: normalizeBaseUrl(baseUrl) } : null;
 }
 
 export function setUnauthorizedHandler(handler: ((code?: string) => void) | null): void {
@@ -73,8 +114,9 @@ async function fetchJson<T>(
 ): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const url = `${normalizeBaseUrl(baseUrl)}${path}`;
-  const sentToken = authToken;
+  const normalizedBase = normalizeBaseUrl(baseUrl);
+  const url = `${normalizedBase}${path}`;
+  const session = authSession?.baseUrl === normalizedBase ? authSession : null;
 
   try {
     const response = await fetch(url, {
@@ -82,7 +124,7 @@ async function fetchJson<T>(
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
-        ...(sentToken ? { Authorization: `Bearer ${sentToken}` } : {}),
+        ...(session ? { Authorization: `Bearer ${session.token}` } : {}),
         ...(init?.headers ?? {}),
       },
       signal: controller.signal,
@@ -107,7 +149,7 @@ async function fetchJson<T>(
       } catch {
         // Ignore JSON parse errors on non-JSON failure responses.
       }
-      if (response.status === 401 && sentToken && sentToken === authToken) {
+      if (response.status === 401 && session && session === authSession) {
         unauthorizedHandler?.(code);
       }
       throw new ApiRequestError(detailMessage, {

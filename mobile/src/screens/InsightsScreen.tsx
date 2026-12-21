@@ -62,8 +62,15 @@ export function InsightsScreen() {
     return () => { active = false; };
   }, [atlasView, apiBaseUrl, backendStatus, latestPredictionId]);
 
-  const metrics = useMemo(() => computeResolvedMetrics(predictions), [predictions]);
-  const activeVersionLabel = modelsStatus?.active_model_version ?? 'xgb-p1-v1';
+  const activeVersionLabel = modelsStatus?.active_model_version ?? 'Unavailable';
+  const monitoredPredictions = useMemo(
+    () => predictions.filter((item) => /^\d+$/.test(item.id) && item.model_version === modelsStatus?.active_model_version),
+    [predictions, modelsStatus?.active_model_version],
+  );
+  const metrics = useMemo(() => computeResolvedMetrics(monitoredPredictions), [monitoredPredictions]);
+  const correctCount = monitoredPredictions.filter((item) => item.outcome_status === 'correct').length;
+  const incorrectCount = metrics.resolvedCount - correctCount;
+  const release = modelsStatus?.monitoring;
   const activeBackendModel = useMemo(
     () => modelsStatus?.models.find((m) => m.status === 'active') ?? null,
     [modelsStatus],
@@ -107,7 +114,7 @@ export function InsightsScreen() {
             <Card>
               <SectionHeader
                 title="Evaluation Metrics"
-                subtitle="Computed from resolved live outcomes only."
+                subtitle="Active model outcomes from your saved server predictions"
                 metadata={`Active: ${activeVersionLabel}`}
               />
 
@@ -172,6 +179,18 @@ export function InsightsScreen() {
                   </Text>
                 </View>
               </View>
+
+              {metrics.resolvedCount > 0 && (
+                <View style={{ gap: 6, marginTop: 12 }}>
+                  <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary }]}>
+                    {correctCount} correct · {incorrectCount} incorrect
+                  </Text>
+                  <View accessibilityRole="image" accessibilityLabel={`${correctCount} correct and ${incorrectCount} incorrect`} style={{ height: 9, flexDirection: 'row', overflow: 'hidden', borderRadius: 5 }}>
+                    {correctCount > 0 && <View style={{ flex: correctCount, backgroundColor: colors.riskLowText }} />}
+                    {incorrectCount > 0 && <View style={{ flex: incorrectCount, backgroundColor: colors.riskHighText }} />}
+                  </View>
+                </View>
+              )}
 
               <Text style={[TYPOGRAPHY.metadata, TABULAR_NUMS, { color: colors.textMuted, marginTop: 10 }]}>
                 {metrics.resolvedCount === 0
@@ -291,6 +310,16 @@ export function InsightsScreen() {
                 title="Model Version & Promotion Log"
                 subtitle="Chronological artifact registry and calibration status"
               />
+
+              <Card>
+                <MetricRow label="Active model" value={activeVersionLabel} divider />
+                <MetricRow label="Previous model" value={release?.previous_version ?? 'None recorded'} divider />
+                <MetricRow label="Latest candidate" value={release?.candidate_version ?? 'None evaluated'} divider />
+                <MetricRow label="Learning status" value={release?.candidate_status === 'candidate' ? 'Awaiting review' : (release?.candidate_status ?? 'Idle')} divider />
+                <MetricRow label="Last evaluation" value={release?.last_evaluated_at?.slice(0, 10) ?? '—'} divider />
+                <MetricRow label="Last release change" value={release?.last_release_at?.slice(0, 10) ?? '—'} />
+                <Button label="Refresh model status" variant="secondary" onPress={() => { void testBackendConnection(); }} />
+              </Card>
 
               <Card style={{ paddingVertical: 6 }}>
                 {(modelsStatus && modelsStatus.models.length > 0
@@ -416,7 +445,8 @@ export function InsightsScreen() {
                 })}
               </View>
             </View>
-</>}          </>
+            </>}
+          </>
         )}
 
         <DisclaimerBanner />

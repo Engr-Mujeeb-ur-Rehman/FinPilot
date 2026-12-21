@@ -167,7 +167,7 @@ export function ProfileScreen() {
   const handleTestConnection = async () => {
     const trimmed = urlInput.trim();
     if (!/^https?:\/\/.+/.test(trimmed)) {
-      setUrlError('Enter a valid http:// or https:// LAN URL (e.g., http://192.168.0.106:8000/api/v1).');
+      setUrlError('Enter a valid http:// or https:// LAN URL (e.g., http://192.168.1.3:8000/api/v1).');
       return;
     }
     setUrlError(null);
@@ -247,7 +247,7 @@ export function ProfileScreen() {
               setUrlInput(t);
               setUrlError(null);
             }}
-            placeholder="http://192.168.0.106:8000/api/v1"
+            placeholder="http://192.168.1.3:8000/api/v1"
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -331,7 +331,8 @@ export function ProfileScreen() {
               from delayed/completed trading sessions (`yfinance`), directional scores are
               uncalibrated model outputs, and portfolio optimization weights rely on historical
               covariance estimates that do not guarantee future risk reduction.
-            </Text></View></Card></>}      </ScrollView>
+            </Text></View></Card></>}
+      </ScrollView>
 
       {/* Edit Display Name Modal */}
       <Modal

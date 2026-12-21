@@ -13,7 +13,7 @@ FinPilot is an academic, Android-first financial decision-support project. It co
 - Historical market-data handling, an NYSE session calendar, and a 15-feature technical pipeline.
 - Technical model training/evaluation workflow and prediction serving. The currently active model is `xgb-p1-v1`.
 - Portfolio analysis, diversification metrics, and constrained long-only SciPy optimization.
-- Stock Details → **Your Risk** combines 20-session historical loss scenarios, recent headline sentiment when available, and your proposed buy, existing position, available cash, and maximum affordable loss.
+- **Overview → Investment risk** opens a stock's risk assessment directly, even with an empty portfolio. It uses 20-session historical loss scenarios, recent headline sentiment when available, and your proposed buy, existing position, available cash, and maximum affordable loss.
 - Insights → **Historical cases** retrieves earlier resolved predictions from your own account. It uses FAISS when installed and NumPy otherwise. Enable the optional engine with `python -m pip install faiss-cpu==1.16.0`.
 - XGBoost feature explanations and an offline Financial PhraseBank classifier. The latter scored 0.739 macro F1 on 726 held-out sentences. [Evaluation report](ml/evaluation/sentiment_baseline.json)
 
@@ -44,9 +44,11 @@ For web, run `npx expo start --web` from `mobile/`. The backend health endpoint 
 
 Detailed setup, demo-account, and run instructions are in [RUN.md](RUN.md).
 
+P3 adds offline challenger evaluation, explicit promotion and rollback, and model monitoring under **Insights**. The walkthrough includes the command line workflow, test evidence, and viva preparation. [P3 model operations](RUN.md#p3-model-operations)
+
 ### Try personal investment risk
 
-Open a stock with completed price history and select **Your Risk**. Enter cash available after essential expenses and reserves, the proposed buy, your maximum affordable loss, and the current value of any existing position in that company. These amounts stay on the device for the assessment.
+On **Overview**, enter a stock ticker and select **Assess investment risk**. The stock opens on **Your Risk**. Enter cash available after essential expenses and reserves, the proposed buy, and your maximum affordable loss. Review the existing position, which is filled from your FinPilot holdings when prices are available, and edit it to include other accounts. These amounts stay on the device for the assessment.
 
 The percentage is the share of overlapping historical 20-session windows whose largest close-to-entry loss, scaled to the total position, exceeded your loss budget. Bearish sentiment applies a scenario stress multiplier from 1× to 1.5×. This is an educational rule rather than a fitted forecast. Positive sentiment leaves the observed losses in place. Buys above available cash show the funding shortfall. With no recent headlines, the result is labeled as history-only. A result of 0% means no observed scenarios crossed the threshold.
 
@@ -79,7 +81,7 @@ cd mobile
 npm run typecheck
 ```
 
-All 56 backend tests, the optional FAISS integration check, the mobile TypeScript check, and five personal risk calculation checks passed. Local FinBERT inference correctly identified positive, negative, and neutral smoke-test examples.
+All 58 backend tests passed, including candidate rejection, promotion, and rollback. TypeScript and the Expo web build passed. The exported app connected to an isolated local API and displayed the active model, holdout results, and empty candidate and outcome states. Earlier checks also covered local FinBERT inference, FAISS retrieval, and the personal risk calculation.
 
 ## Repository map
 

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   INITIAL_DEMO_HOLDINGS,
@@ -27,6 +27,7 @@ import {
   updateRemoteHolding,
 } from '../services/api';
 import {
+  AuthUser,
   BackendModelsStatus,
   BackendStatus,
   HoldingItem,
@@ -39,12 +40,12 @@ import {
 } from '../types/finpilot';
 import { computePortfolioRisk, optimizePortfolioLongOnly } from '../utils/finance';
 
-const STORAGE_KEYS = {
-  apiBaseUrl: 'finpilot.apiBaseUrl.v1',
-  riskTolerance: 'finpilot.riskTolerance.v1',
-  holdings: 'finpilot.holdings.v1',
-  predictions: 'finpilot.predictions.v1',
-} as const;
+const API_URL_KEY = 'finpilot.apiBaseUrl.v1';
+
+interface Workspace {
+  key: string;
+  baseUrl: string;
+}
 
 interface SavePredictionResult {
   created: boolean;
@@ -66,6 +67,7 @@ interface AppDataContextValue {
   barsCache: Record<string, StockBar[]>;
   setApiBaseUrl: (nextUrl: string) => Promise<void>;
   testBackendConnection: (overrideUrl?: string) => Promise<boolean>;
+  openUserWorkspace: (user: AuthUser, fresh?: boolean) => Promise<void>;
   syncAuthenticatedWorkspace: (overrideUrl?: string) => Promise<void>;
   clearUserWorkspace: () => void;
   setRiskTolerance: (next: RiskTolerance) => Promise<void>;
@@ -93,23 +95,70 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const [riskTolerance, setRiskToleranceState] = useState<RiskTolerance>('moderate');
   const [activePortfolioId, setActivePortfolioId] = useState<number | null>(null);
-  const [holdings, setHoldings] = useState<HoldingItem[]>(INITIAL_DEMO_HOLDINGS);
-  const [predictions, setPredictions] = useState<SavedPrediction[]>(INITIAL_DEMO_PREDICTIONS);
+  const [holdings, setHoldings] = useState<HoldingItem[]>([]);
+  const [predictions, setPredictions] = useState<SavedPrediction[]>([]);
   const [remoteRisk, setRemoteRisk] = useState<PortfolioRiskMetrics | null>(null);
   const [modelsStatus, setModelsStatus] = useState<BackendModelsStatus | null>(null);
   const [barsCache, setBarsCache] = useState<Record<string, StockBar[]>>(SAMPLE_BARS_MAP);
+  const workspaceRef = useRef<Workspace | null>(null);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const connectionCheck = useRef(0);
+  const syncRequest = useRef(0);
+
+  const clearUserWorkspace = useCallback(() => {
+    workspaceRef.current = null;
+    ++syncRequest.current;
+    setWorkspace(null);
+    setActivePortfolioId(null);
+    setRemoteRisk(null);
+    setHoldings([]);
+    setPredictions([]);
+    setRiskToleranceState('moderate');
+    setBarsCache(SAMPLE_BARS_MAP);
+  }, []);
+
+  const openUserWorkspace = useCallback(async (user: AuthUser, fresh = false) => {
+    clearUserWorkspace();
+    // The old device-wide cache has no known owner. Never use it for a new session.
+    const next = {
+      key: `finpilot.workspace.v2:${apiBaseUrl}:${user.id}:${user.created_at}`,
+      baseUrl: apiBaseUrl,
+    };
+    workspaceRef.current = next;
+    if (!fresh) {
+      try {
+        const raw = await AsyncStorage.getItem(next.key);
+        if (workspaceRef.current !== next) return;
+        const cached = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(cached?.holdings)) setHoldings(cached.holdings);
+        if (Array.isArray(cached?.predictions)) setPredictions(cached.predictions);
+        if (['conservative', 'moderate', 'aggressive'].includes(cached?.riskTolerance)) {
+          setRiskToleranceState(cached.riskTolerance);
+        }
+      } catch {
+        // A missing or unreadable cache leaves this account empty until sync.
+      }
+    }
+    if (workspaceRef.current === next) setWorkspace(next);
+  }, [apiBaseUrl, clearUserWorkspace]);
+
+  useEffect(() => {
+    if (!workspace || workspaceRef.current !== workspace) return;
+    const snapshot = JSON.stringify({ holdings, predictions, riskTolerance });
+    AsyncStorage.setItem(workspace.key, snapshot).catch(() => {});
+  }, [workspace, holdings, predictions, riskTolerance]);
 
   const refreshServerPortfolioRisk = useCallback(
-    async (baseUrl: string, portfolioId: number, currentHoldings: HoldingItem[]) => {
+    async (baseUrl: string, portfolioId: number, currentHoldings: HoldingItem[], request: number) => {
       if (currentHoldings.length === 0) {
         setRemoteRisk(null);
         return;
       }
       try {
         const analyzed = await analyzeRemotePortfolio(baseUrl, portfolioId);
-        setRemoteRisk(analyzed);
+        if (request === syncRequest.current) setRemoteRisk(analyzed);
       } catch {
-        setRemoteRisk(null);
+        if (request === syncRequest.current) setRemoteRisk(null);
       }
     },
     [],
@@ -118,6 +167,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const syncAuthenticatedWorkspace = useCallback(
     async (overrideUrl?: string) => {
       const targetUrl = normalizeBaseUrl(overrideUrl ?? apiBaseUrl);
+      if (workspaceRef.current?.baseUrl !== targetUrl) return;
+      const request = ++syncRequest.current;
       try {
         const [prefs, remotePortfolios, remotePreds, remoteModels] = await Promise.all([
           fetchPreferences(targetUrl).catch(() => null),
@@ -125,6 +176,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           fetchPredictionsHistory(targetUrl, 40).catch(() => null),
           fetchModelsStatus(targetUrl).catch(() => null),
         ]);
+        if (request !== syncRequest.current) return;
 
         if (
           prefs &&
@@ -133,7 +185,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             prefs.risk_level === 'aggressive')
         ) {
           setRiskToleranceState(prefs.risk_level);
-          AsyncStorage.setItem(STORAGE_KEYS.riskTolerance, prefs.risk_level).catch(() => {});
         }
 
         if (remoteModels) {
@@ -142,13 +193,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
         if (remotePreds) {
           setPredictions(remotePreds);
-          AsyncStorage.setItem(STORAGE_KEYS.predictions, JSON.stringify(remotePreds)).catch(() => {});
         }
 
         if (remotePortfolios) {
           let primary = remotePortfolios[0];
           if (!primary) {
             primary = await createRemotePortfolio(targetUrl, 'My Portfolio');
+            if (request !== syncRequest.current) return;
           }
           setActivePortfolioId(primary.id);
           const mappedHoldings: HoldingItem[] = primary.holdings.map((h) => ({
@@ -159,8 +210,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             average_cost: h.average_cost,
           }));
           setHoldings(mappedHoldings);
-          AsyncStorage.setItem(STORAGE_KEYS.holdings, JSON.stringify(mappedHoldings)).catch(() => {});
-          await refreshServerPortfolioRisk(targetUrl, primary.id, mappedHoldings);
+          await refreshServerPortfolioRisk(targetUrl, primary.id, mappedHoldings, request);
         }
       } catch {
         // Keep local cached state when backend cannot be reached.
@@ -169,34 +219,36 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [apiBaseUrl, refreshServerPortfolioRisk],
   );
 
-  const clearUserWorkspace = useCallback(() => {
-    setActivePortfolioId(null);
-    setRemoteRisk(null);
-  }, []);
-
   const testBackendConnection = useCallback(
     async (overrideUrl?: string): Promise<boolean> => {
       const targetUrl = normalizeBaseUrl(overrideUrl ?? apiBaseUrl);
+      const request = ++connectionCheck.current;
       setBackendStatus('checking');
       try {
         const health = await checkBackendHealth(targetUrl);
+        if (request !== connectionCheck.current) return false;
         setBackendStatus('connected');
         setBackendMode(health.mode);
         setLastCheckedAt(new Date().toISOString());
 
-        fetchModelsStatus(targetUrl)
-          .then((ms) => setModelsStatus(ms))
-          .catch(() => {});
+        if (workspaceRef.current?.baseUrl === targetUrl) {
+          void syncAuthenticatedWorkspace(targetUrl);
+        } else {
+          fetchModelsStatus(targetUrl)
+            .then((ms) => { if (request === connectionCheck.current) setModelsStatus(ms); })
+            .catch(() => {});
+        }
 
         return true;
       } catch {
+        if (request !== connectionCheck.current) return false;
         setBackendStatus('offline');
         setBackendMode(null);
         setLastCheckedAt(new Date().toISOString());
         return false;
       }
     },
-    [apiBaseUrl],
+    [apiBaseUrl, syncAuthenticatedWorkspace],
   );
 
   useEffect(() => {
@@ -204,35 +256,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     async function hydrate() {
       let resolvedUrl = getDefaultApiBaseUrl();
       try {
-        const [storedUrl, storedRisk, storedHoldings, storedPredictions] = await Promise.all([
-          AsyncStorage.getItem(STORAGE_KEYS.apiBaseUrl),
-          AsyncStorage.getItem(STORAGE_KEYS.riskTolerance),
-          AsyncStorage.getItem(STORAGE_KEYS.holdings),
-          AsyncStorage.getItem(STORAGE_KEYS.predictions),
-        ]);
+        const storedUrl = await AsyncStorage.getItem(API_URL_KEY);
         if (!active) return;
 
-        if (storedUrl && storedUrl.trim().length > 0) {
-          resolvedUrl = normalizeBaseUrl(storedUrl);
-          setApiBaseUrlState(resolvedUrl);
-        }
+        const cleanedStored = storedUrl ? normalizeBaseUrl(storedUrl) : '';
         if (
-          storedRisk === 'conservative' ||
-          storedRisk === 'moderate' ||
-          storedRisk === 'aggressive'
+          cleanedStored.length > 0 &&
+          cleanedStored !== 'http://192.168.0.106:8000/api/v1'
         ) {
-          setRiskToleranceState(storedRisk);
+          resolvedUrl = cleanedStored;
         }
-        if (storedHoldings) {
-          const parsed = JSON.parse(storedHoldings) as HoldingItem[];
-          if (Array.isArray(parsed)) setHoldings(parsed);
-        }
-        if (storedPredictions) {
-          const parsed = JSON.parse(storedPredictions) as SavedPrediction[];
-          if (Array.isArray(parsed)) setPredictions(parsed);
-        }
+        setApiBaseUrlState(resolvedUrl);
       } catch {
-        // Keep seeded defaults if storage read fails.
+        // Use the default API when the saved address is unavailable.
       } finally {
         if (active) {
           setHydrated(true);
@@ -249,13 +285,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const setApiBaseUrl = useCallback(async (nextUrl: string) => {
     const cleaned = normalizeBaseUrl(nextUrl);
     setApiBaseUrlState(cleaned);
-    await AsyncStorage.setItem(STORAGE_KEYS.apiBaseUrl, cleaned).catch(() => {});
+    await AsyncStorage.setItem(API_URL_KEY, cleaned).catch(() => {});
   }, []);
 
   const setRiskTolerance = useCallback(
     async (next: RiskTolerance) => {
       setRiskToleranceState(next);
-      await AsyncStorage.setItem(STORAGE_KEYS.riskTolerance, next).catch(() => {});
       if (backendStatus === 'connected') {
         savePreferences(apiBaseUrl, next).catch(() => {});
       }
@@ -277,6 +312,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       average_cost: number;
       target_weight?: number;
     }) => {
+      const owner = workspaceRef.current;
       const upper = input.ticker.trim().toUpperCase();
       setBarsCache((prev) =>
         prev[upper] ? prev : { ...prev, [upper]: generateSampleBars(upper, 90) },
@@ -308,6 +344,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      if (workspaceRef.current !== owner) return;
       setHoldings((prev) => {
         let nextList: HoldingItem[];
         if (input.id) {
@@ -348,7 +385,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             ];
           }
         }
-        AsyncStorage.setItem(STORAGE_KEYS.holdings, JSON.stringify(nextList)).catch(() => {});
         return nextList;
       });
     },
@@ -357,6 +393,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const deleteHolding = useCallback(
     async (id: string) => {
+      const owner = workspaceRef.current;
       const target = holdings.find((h) => h.id === id);
       if (backendStatus === 'connected' && activePortfolioId !== null && target?.server_id) {
         try {
@@ -367,9 +404,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           // Fall back to local removal
         }
       }
+      if (workspaceRef.current !== owner) return;
       setHoldings((prev) => {
         const nextList = prev.filter((item) => item.id !== id);
-        AsyncStorage.setItem(STORAGE_KEYS.holdings, JSON.stringify(nextList)).catch(() => {});
         return nextList;
       });
     },
@@ -378,6 +415,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const savePredictionSnapshot = useCallback(
     async (analysis: StockAnalysis): Promise<SavePredictionResult> => {
+      const owner = workspaceRef.current;
       if (backendStatus === 'connected') {
         try {
           const remoteResult = await postSavePrediction(
@@ -385,12 +423,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             analysis.ticker,
             analysis.as_of_session,
           );
+          if (workspaceRef.current !== owner) return remoteResult;
           const refreshed = await fetchPredictionsHistory(apiBaseUrl, 40).catch(() => null);
+          if (workspaceRef.current !== owner) return remoteResult;
           if (refreshed) {
             setPredictions(refreshed);
-            AsyncStorage.setItem(STORAGE_KEYS.predictions, JSON.stringify(refreshed)).catch(
-              () => {},
-            );
           } else if (remoteResult.created) {
             const nextList = [remoteResult.record, ...predictions];
             setPredictions(nextList);
@@ -428,8 +465,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       };
 
       const nextList = [record, ...predictions];
-      setPredictions(nextList);
-      await AsyncStorage.setItem(STORAGE_KEYS.predictions, JSON.stringify(nextList)).catch(() => {});
+      if (workspaceRef.current === owner) setPredictions(nextList);
       return { created: true, record };
     },
     [apiBaseUrl, backendStatus, predictions],
@@ -460,6 +496,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetDemoData = useCallback(async () => {
+    const owner = workspaceRef.current;
     setRiskToleranceState('moderate');
     setBarsCache(SAMPLE_BARS_MAP);
 
@@ -473,13 +510,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    if (workspaceRef.current !== owner) return;
     setHoldings(INITIAL_DEMO_HOLDINGS);
     setPredictions(INITIAL_DEMO_PREDICTIONS);
-    await Promise.all([
-      AsyncStorage.setItem(STORAGE_KEYS.holdings, JSON.stringify(INITIAL_DEMO_HOLDINGS)),
-      AsyncStorage.setItem(STORAGE_KEYS.predictions, JSON.stringify(INITIAL_DEMO_PREDICTIONS)),
-      AsyncStorage.setItem(STORAGE_KEYS.riskTolerance, 'moderate'),
-    ]).catch(() => {});
   }, [apiBaseUrl, backendStatus, syncAuthenticatedWorkspace]);
 
   const portfolioRisk = useMemo<PortfolioRiskMetrics>(() => {
@@ -510,6 +543,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       barsCache,
       setApiBaseUrl,
       testBackendConnection,
+      openUserWorkspace,
       syncAuthenticatedWorkspace,
       clearUserWorkspace,
       setRiskTolerance,
@@ -535,6 +569,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       barsCache,
       setApiBaseUrl,
       testBackendConnection,
+      openUserWorkspace,
       syncAuthenticatedWorkspace,
       clearUserWorkspace,
       setRiskTolerance,

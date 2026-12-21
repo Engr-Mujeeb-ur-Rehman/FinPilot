@@ -7,7 +7,7 @@ export type AuthStackParamList = {
 
 export type MarketsStackParamList = {
   MarketsHome: undefined;
-  StockDetail: { ticker: string };
+  StockDetail: { ticker: string; riskRequest?: number };
 };
 
 export type PortfolioStackParamList = {

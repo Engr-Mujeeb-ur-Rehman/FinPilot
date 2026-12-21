@@ -5,9 +5,9 @@ sequence is tracked in [.planning/ROADMAP.md](../.planning/ROADMAP.md); this fil
 work required to reach the final demo.
 
 **Last updated:** 2026-12-11
-**Current phase:** P3 — Adaptive Learning and Final Polish
+**Current phase:** Core implementation complete through P3
 
-**Current status:** P2 is complete under the revised scope. Local dated sentiment, historical cases, and personal stock risk are available. The physical Android check remains open from P1.
+**Current status:** P3 software, release checks, web acceptance, and demo preparation are complete. The P1 physical Android Wi-Fi check remains open. A real candidate release awaits a fresh holdout with enough completed sessions.
 **Execution mode:** Solo developer. Complete both assigned workstreams and self-review before advancing each phase.
 
 ## Status legend
@@ -53,16 +53,16 @@ work required to reach the final demo.
 - `[x]` Historical retrieval uses prior resolved predictions within the same account. Verified with NumPy and optional FAISS.
 - `[x]` Stock Details → Your Risk combines historical loss, recent sentiment when available, and the user's buy size, existing exposure, available cash, and affordable loss. Backend, TypeScript, and calculation checks passed. Physical device verification remains open under P1.
 
-**P2 progress:** Complete (7/7 under the revised scope).
+**P2 progress:** Complete (8/8 under the revised scope).
 
 ## P3 — Adaptive Learning and Final Polish
 
-- `[ ]` Implement candidate retraining, champion/challenger validation, promotion thresholds, and rollback metadata.
-- `[ ]` Add model monitoring UI.
-- `[ ]` Complete unit, integration, mobile/backend, data-leakage, contract, failure-mode, and acceptance testing.
-- `[ ]` Complete documentation, demo preparation, reproducible setup, and viva preparation.
+- `[x]` Implement candidate retraining, shared chronological evaluation, promotion thresholds, versioned artifacts, maintainer review, and rollback metadata. Verified with isolated fixtures. A real release awaits an untouched holdout after December 3, 2026.
+- `[x]` Show active and previous models, candidate status, release dates, accuracy, F1, and resolved outcomes in Insights.
+- `[x]` Verify release and API contracts, holdout boundary checks, failed and stale candidate rejection, rollback, TypeScript, Expo web export, and the web demo connection and monitoring views. The separate physical Android check remains under P1.
+- `[x]` Document reproducible setup, release operations, demo flow, and viva topics in [RUN.md](../RUN.md#p3-model-operations).
 
-**P3 progress:** 0% (0/4 complete)
+**P3 progress:** Complete (4/4). Verification: 58 backend tests, TypeScript, web export, and local browser monitoring checks.
 
 ## Future Advancements
 

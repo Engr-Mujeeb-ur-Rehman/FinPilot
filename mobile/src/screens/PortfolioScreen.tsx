@@ -300,7 +300,8 @@ export function PortfolioScreen({ navigation }: Props) {
               </Card>
             ) : null}
 
-</>}            {/* 2. Primary Action Row: Optimize Risk & Add Holding */}
+            </>}
+            {/* 2. Primary Action Row: Optimize Risk & Add Holding */}
             <View style={styles.actionRow}>
               <Button
                 label="Compare allocation"

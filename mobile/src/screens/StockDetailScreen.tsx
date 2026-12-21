@@ -98,10 +98,12 @@ function getSentimentUnavailableMessage(reason: SentimentUnavailableReason | nul
 
 export function StockDetailScreen({ route }: Props) {
   const ticker = route.params.ticker.trim().toUpperCase();
-  const [atlasTab,setAtlasTab]=useState<'price'|'signal'|'factors'|'risk'>('price');
+  const [atlasTab,setAtlasTab]=useState<'price'|'signal'|'factors'|'risk'>('risk');
+  useEffect(() => { setAtlasTab('risk'); }, [ticker, route.params.riskRequest]);
   const { colors } = useTheme();
   const {
     apiBaseUrl,
+    holdings,
     backendStatus,
     riskTolerance,
     savePredictionSnapshot,
@@ -296,6 +298,7 @@ export function StockDetailScreen({ route }: Props) {
   return (
     <SafeAreaView edges={['bottom']} style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -319,8 +322,10 @@ export function StockDetailScreen({ route }: Props) {
         ) : (
           <>
 <View style={{gap:6}}><Text style={[TYPOGRAPHY.screenTitle,{color:colors.textPrimary}]}>{analysis.companyName}</Text><Text style={[TYPOGRAPHY.heroMetric,{color:colors.textPrimary}]}>{formatCurrency(analysis.last_completed_close,analysis.currency)}</Text><Text style={[TYPOGRAPHY.metadata,{color:colors.textSecondary}]}>{analysis.ticker} · {analysis.data_status==='sample'?'Sample':analysis.source} · {analysis.as_of_session}{analysis.isStale?' · Stale':''}</Text></View>
- <SegmentedControl value={atlasTab} onChange={setAtlasTab} options={[{value:'price',label:'Price'},{value:'signal',label:'Signal'},{value:'factors',label:'Factors'},{value:'risk',label:'Your Risk'}]}/>
- {atlasTab === 'risk' && <InvestmentRisk key={analysis.ticker} analysis={analysis} />}
+ <SegmentedControl value={atlasTab} onChange={setAtlasTab} options={[{value:'risk',label:'Your Risk'},{value:'price',label:'Price'},{value:'signal',label:'Signal'},{value:'factors',label:'Factors'}]}/>
+ <View style={atlasTab !== 'risk' ? {display:'none'} : undefined}>
+   <InvestmentRisk key={analysis.ticker} analysis={analysis} existingValue={analysis.data_status === 'sample' ? 0 : holdings.reduce((total, item) => item.ticker === analysis.ticker ? total + item.quantity * analysis.last_completed_close : total, 0)} />
+ </View>
  {atlasTab==='price'&&<>{/* 4. Historical OHLCV & Technical Indicators Card */}
             <Card>
               <SectionHeader
@@ -993,7 +998,8 @@ export function StockDetailScreen({ route }: Props) {
                 </View>
               )}
             </Card>
-</>}          </>
+            </>}
+          </>
         )}
 
         <DisclaimerBanner />

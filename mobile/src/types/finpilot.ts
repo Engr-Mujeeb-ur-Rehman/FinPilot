@@ -303,4 +303,11 @@ export interface BackendModelVersion {
 export interface BackendModelsStatus {
   active_model_version: string | null;
   models: BackendModelVersion[];
+  monitoring?: {
+    previous_version: string | null;
+    candidate_version: string | null;
+    candidate_status: string | null;
+    last_evaluated_at: string | null;
+    last_release_at: string | null;
+  } | null;
 }
