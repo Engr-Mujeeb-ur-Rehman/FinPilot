@@ -15,12 +15,18 @@ import re
 import threading
 import time
 
+from app.services import sentfin
 from app.services.news_provider import LocalNewsUnavailable, load_local_headlines, local_news_configured
 
 _TICKER_PATTERN = re.compile(r"^[A-Z]{1,5}$")
 _MARKUP_PATTERN = re.compile(r"<[^>]*>")
 FINBERT_REVISION = "0bc2ac10dda6929bcb1f77ccc43c7ec5c424f031"
 FINBERT_NAME = "ProsusAI/finbert"
+# Read once at startup so the cache, model and response always agree.
+_SENTIMENT_MODEL = os.environ.get("FINPILOT_SENTIMENT_MODEL", "finbert").strip().lower()
+_USE_SENTFIN = _SENTIMENT_MODEL == sentfin.VERSION
+_MODEL_NAME = f"FinPilot/{sentfin.VERSION}" if _USE_SENTFIN else FINBERT_NAME
+_MODEL_REVISION = sentfin.HEAD_SHA256 if _USE_SENTFIN else FINBERT_REVISION
 MODEL_DIR = Path(__file__).resolve().parents[3] / "ml" / "artifacts" / "finbert"
 INFERENCE_CACHE_TTL = 300.0
 _model_lock = threading.Lock()
@@ -127,8 +133,8 @@ def get_stock_sentiment(ticker: str, as_of_session: str) -> dict[str, object]:
         "label": aggregate_label,
         "score": round(means["positive"] - means["negative"], 4),
         "headline_count": len(items),
-        "model": FINBERT_NAME,
-        "model_revision": FINBERT_REVISION,
+        "model": _MODEL_NAME,
+        "model_revision": _MODEL_REVISION,
         "as_of_session": as_of_session,
         "retrieved_at": datetime.now(timezone.utc),
         "headlines": items,
@@ -170,6 +176,8 @@ def _sentiment_label(probabilities: dict[str, float]) -> str:
 
 def _load_finbert() -> tuple[object, object]:
     global _model_bundle
+    if _SENTIMENT_MODEL not in ("finbert", sentfin.VERSION):
+        raise SentimentUnavailableError("Invalid FINPILOT_SENTIMENT_MODEL")
     with _model_lock:
         if _model_bundle is not None:
             return _model_bundle
@@ -188,6 +196,8 @@ def _load_finbert() -> tuple[object, object]:
                 str(directory), local_files_only=True
             ).to("cpu")
             model.eval()
+            if _USE_SENTFIN:
+                model = sentfin.SentfinClassifier(model, FINBERT_REVISION)
         except (ImportError, OSError, ValueError, RuntimeError) as exc:
             raise SentimentUnavailableError("Local FinBERT model is unavailable") from exc
         _model_bundle = (tokenizer, model)
@@ -204,7 +214,7 @@ def classify_finbert(texts: list[str]) -> list[dict[str, float]]:
     missing: list[tuple[int, str, str]] = []
     with _cache_lock:
         for index, text in enumerate(texts):
-            key = hashlib.sha256((FINBERT_REVISION + "\0" + " ".join(text.split())).encode("utf-8")).hexdigest()
+            key = hashlib.sha256((_MODEL_REVISION + "\0" + " ".join(text.split())).encode("utf-8")).hexdigest()
             cached = _inference_cache.get(key)
             if cached and cached[0] > now:
                 results[index] = cached[1].copy()
