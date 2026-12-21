@@ -1,3 +1,4 @@
+import { DirectionStudyCard } from '../components/DirectionStudyCard';
 import {AtlasHeader,AtlasRow} from '../components/Atlas';
 import {Button} from '../components/ui';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -103,7 +104,9 @@ export function InsightsScreen() {
           <StateView kind="loading" skeletonCount={3} />
         ) : (
           <>
-{atlasView==='evaluation'&&<>{/* 1. Evaluation Metrics Card */}
+{atlasView==='evaluation'&&<>
+            <DirectionStudyCard />
+            {/* 1. Evaluation Metrics Card */}
             <Card>
               <SectionHeader
                 title="Evaluation Metrics"
