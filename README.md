@@ -19,6 +19,8 @@ FinPilot is an academic, Android-first financial decision-support project. It co
 
 ### Advanced AI status
 
+- [Optional GPU-trained SEntFiN classifier](ml/evaluation/sentfin_v1/README.md) reached 82.94% headline sentiment accuracy versus 73.04% for the original FinBERT on the same held-out examples. Enable it with FINPILOT_SENTIMENT_MODEL=sentfin-v1 before starting the backend. Stock direction is evaluated separately.
+
 - Dated FinBERT sentiment supports a local headline import and classifies headlines from the preceding seven days through the official NYSE close.
 - P2 is complete under the revised scope. Automatic news and the real technical versus sentiment-enhanced comparison are future advancements after the core project. [Project TODO](docs/TODO.md#future-advancements)
 - The technical-only model remains active and unchanged. Its existing report records **49.45% test accuracy** and **0.5002 ROC-AUC**. Recent evaluation-code corrections have not been followed by a new training run, so those metrics have not been regenerated. The old backtest results are marked superseded in the report.
