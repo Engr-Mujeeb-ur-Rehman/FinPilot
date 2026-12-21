@@ -4,10 +4,10 @@ This is the actionable progress register for the project. The detailed implement
 sequence is tracked in [.planning/ROADMAP.md](../.planning/ROADMAP.md); this file records current status and the
 work required to reach the final demo.
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-21
 **Current phase:** Core implementation complete through P3
 
-**Current status:** P3 software, release checks, web acceptance, and demo preparation are complete. The P1 physical Android Wi-Fi check remains open. A real candidate release awaits a fresh holdout with enough completed sessions.
+**Current status:** P3 software, release checks, web acceptance, and demo preparation are complete. The physical Android check passed over wireless ADB. A real candidate release awaits a fresh holdout with enough completed sessions.
 **Execution mode:** Solo developer. Complete both assigned workstreams and self-review before advancing each phase.
 
 ## Status legend
@@ -29,7 +29,7 @@ work required to reach the final demo.
 
 - `[x]` Create and install the Expo TypeScript mobile shell (React Navigation bottom tabs, stacks, Warm Editorial & Graphite/Sage themes).
 - `[x]` Create the FastAPI backend foundation, `/health` endpoint, authentication (`/auth/*`), and administrator panel (`/admin/*`).
-- `[~]` Connect mobile to backend over the local Wi-Fi network. Web/localhost integration and configurable LAN URL (`ServerSettingsPanel` & `ProfileScreen`) are verified; manual physical Android handset check remains.
+- `[x]` Connect Expo Go to the local backend over Wi-Fi. Verified on a Pixel 8 Pro with wireless ADB port forwarding and a fresh account with no holdings.
 - `[x]` Build all core screens plus `SignIn`, `SignUp`, and `Admin` screens with loading, empty, offline, and error states.
 - `[x]` Add shared frontend components, navigation, forms, and API-state handling.
 - `[x]` Implement the core P1 API contracts (`/health`, `/stocks/{ticker}`, `/stocks/{ticker}/history`, `/stocks/{ticker}/analysis`, `/predictions`, `/predictions/history`, `/models/status`, `/preferences`, `/portfolios` CRUD, `/analyze`, `/optimize`).
@@ -40,7 +40,7 @@ work required to reach the final demo.
 - `[x]` Implement backend portfolio risk analysis (returns, covariance, correlation matrix, diversification score) and connect `PortfolioScreen`.
 - `[x]` Implement constrained SciPy SLSQP portfolio optimization (`POST /portfolios/{id}/optimize`) with infeasibility checks and mobile comparison UI.
 
-**P1 progress:** 96% (11/12 complete, 1 awaiting physical Android phone check)
+**P1 progress:** 100% (12/12 complete)
 
 ## P2 — Advanced AI
 
@@ -51,7 +51,7 @@ work required to reach the final demo.
 - `[x]` Add native Tree SHAP explanations for active XGBoost predictions with log-odds labeling in the stock-detail UI; leave explanations unavailable for unsupported models.
 - `[x]` Add prediction history and completed-outcome evaluation (implemented early in `repositories.py` & `/predictions/history`).
 - `[x]` Historical retrieval uses prior resolved predictions within the same account. Verified with NumPy and optional FAISS.
-- `[x]` Stock Details → Your Risk combines historical loss, recent sentiment when available, and the user's buy size, existing exposure, available cash, and affordable loss. Backend, TypeScript, and calculation checks passed. Physical device verification remains open under P1.
+- `[x]` Stock Details → Your Risk combines historical loss, recent sentiment when available, and the user's buy size, existing exposure, available cash, and affordable loss. Backend, TypeScript, and calculation checks passed. Verified on Android with automatically fetched AAPL and F news.
 
 **P2 progress:** Complete (8/8 under the revised scope).
 
@@ -59,7 +59,7 @@ work required to reach the final demo.
 
 - `[x]` Implement candidate retraining, shared chronological evaluation, promotion thresholds, versioned artifacts, maintainer review, and rollback metadata. Verified with isolated fixtures. A real release awaits an untouched holdout after December 3, 2026.
 - `[x]` Show active and previous models, candidate status, release dates, accuracy, F1, and resolved outcomes in Insights.
-- `[x]` Verify release and API contracts, holdout boundary checks, failed and stale candidate rejection, rollback, TypeScript, Expo web export, and the web demo connection and monitoring views. The separate physical Android check remains under P1.
+- `[x]` Verify release and API contracts, holdout boundary checks, failed and stale candidate rejection, rollback, TypeScript, Expo web export, and the web demo connection and monitoring views.
 - `[x]` Document reproducible setup, release operations, demo flow, and viva topics in [RUN.md](../RUN.md#p3-model-operations).
 
 **P3 progress:** Complete (4/4). Verification: 58 backend tests, TypeScript, web export, and local browser monitoring checks.
@@ -68,7 +68,7 @@ work required to reach the final demo.
 
 Revisit after the core project is finished.
 
-- `[ ]` Enable automatic live news after selecting a provider with permission for retrieval and display.
+- `[x]` Fetch ticker-tagged Yahoo Finance headlines on demand for personal use and score them with local FinBERT.
 - `[ ]` Run the technical-only versus sentiment-enhanced comparison once verified ticker-linked news covers the training, validation, and test periods. The comparison command and fixture tests are ready. [FNSPID sample audit](../ml/evaluation/p2_fnspid_audit.json)
 
 ## Progress rule

@@ -72,11 +72,17 @@ export function InvestmentRisk({ analysis, existingValue = 0 }: { analysis: Stoc
         <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
           For each past 20-trading-session window, FinPilot takes the biggest drop from the starting close and applies it to your total position. The percentage is the share of windows where the modeled dollar loss exceeded what you can afford.
         </Text>
+        {analysis.sentiment.available && (
+          <Text style={[TYPOGRAPHY.bodyStrong, { color: colors.textPrimary }]}>
+            {analysis.sentiment.headlines[0]?.provider_id?.startsWith('yahoo:') ? 'Yahoo Finance' : 'Local import'}
+            {' · '}{analysis.sentiment.headline_count} headlines · Sentiment score {score?.toFixed(4)}
+          </Text>
+        )}
         <Text style={[TYPOGRAPHY.body, { color: colors.textSecondary }]}>
           {score === null
             ? 'Recent headline sentiment is unavailable. The assessment uses price history and your finances only.'
             : result.stressPercent > 0
-              ? `Recent bearish headlines increase each modeled loss by ${result.stressPercent}%, capped at the full position value.`
+              ? `The negative sentiment score increases each modeled loss by ${result.stressPercent}%, capped at the full position value.`
               : 'Current headline sentiment adds no downside adjustment. The historical losses still count in full.'}
         </Text>
         <Text style={[TYPOGRAPHY.metadata, { color: colors.textSecondary }]}>

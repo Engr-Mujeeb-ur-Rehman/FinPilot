@@ -478,7 +478,7 @@ export async function fetchStockAnalysis(
       drivers?: StockAnalysis['shap']['drivers'];
     };
     retrieved_at: string;
-  }>(baseUrl, `/stocks/${encodeURIComponent(symbol)}/analysis`, { method: 'GET' }, 12000);
+  }>(baseUrl, `/stocks/${encodeURIComponent(symbol)}/analysis`, { method: 'GET' }, 45000);
 
   const meta = COMPANY_LOOKUP[symbol];
   return {

@@ -34,7 +34,7 @@ The training run prints the candidate ID and writes a report and model artifact 
 python -m pytest backend/tests/test_candidate.py -q
 ```
 
-For the viva, be ready to explain why a chronological holdout is essential, how outcomes that cross the split are excluded from training, why the app reports recent sentiment as unavailable without a valid local import, and how the loss budget changes the personal risk result. The current baseline's published test ends on December 3, 2026. As of December 11, the required 30 untouched trading sessions are not yet available.
+For the viva, be ready to explain why a chronological holdout is essential, how outcomes that cross the split are excluded from training, how automatic Yahoo Finance headlines are filtered and when the app falls back to history alone, and how the loss budget changes the personal risk result. The current baseline's published test ends on December 3, 2026. As of December 11, the required 30 untouched trading sessions are not yet available.
 
 ## 1. Start the Backend (FastAPI)
 

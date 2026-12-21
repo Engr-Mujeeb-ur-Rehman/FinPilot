@@ -79,7 +79,7 @@ def _as_bar(session_str: str, row) -> StockBar:
     )
 
 
-def _compute_stock_analysis(ticker: str, as_of_session: str | None = None) -> tuple[StockAnalysisResponse, dict[str, float], int]:
+def _compute_stock_analysis(ticker: str, as_of_session: str | None = None, *, live_news: bool = False) -> tuple[StockAnalysisResponse, dict[str, float], int]:
     symbol = validate_ticker(ticker)
     # Fetch 6mo (~126 trading sessions) so 50-session indicators have full warm-up
     history_res = get_stock_history(symbol, period="6mo")
@@ -98,7 +98,7 @@ def _compute_stock_analysis(ticker: str, as_of_session: str | None = None) -> tu
     score = predict_direction(feature_snapshot)
     target_sess = next_trading_session(resolved_session)
     try:
-        sentiment = get_stock_sentiment(symbol, resolved_session)
+        sentiment = get_stock_sentiment(symbol, resolved_session, live=live_news and as_of_session is None)
     except SentimentUnavailableError:
         sentiment = unavailable_sentiment(
             "service_unavailable",
@@ -201,7 +201,7 @@ def stock_history(ticker: str, period: str = "1mo") -> StockHistory:
 @router.get("/stocks/{ticker}/analysis", response_model=StockAnalysisResponse)
 def stock_analysis(ticker: str) -> StockAnalysisResponse:
     """Read-only ML & technical analysis preview (never writes to DB — T-07)."""
-    analysis, _, _ = _compute_stock_analysis(ticker)
+    analysis, _, _ = _compute_stock_analysis(ticker, live_news=True)
     return analysis
 
 

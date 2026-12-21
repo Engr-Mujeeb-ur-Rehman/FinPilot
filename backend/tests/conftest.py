@@ -11,6 +11,8 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 # Never touch the developer's real database or secret file during tests.
+os.environ["FINPILOT_LIVE_NEWS"] = "0"
+os.environ.pop("FINPILOT_HEADLINES_CSV", None)
 _SESSION_DIR = Path(tempfile.mkdtemp(prefix="finpilot-tests-"))
 os.environ["FINPILOT_DB_PATH"] = str(_SESSION_DIR / "session.sqlite3")
 os.environ["FINPILOT_JWT_SECRET"] = "finpilot-test-secret-0123456789-abcdefghijklmnop"

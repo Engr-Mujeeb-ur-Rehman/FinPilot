@@ -23,10 +23,10 @@ FinPilot is an academic, Android-first financial decision-support project. It co
 
 - [Optional GPU-trained SEntFiN classifier](ml/evaluation/sentfin_v1/README.md) reached 82.94% headline sentiment accuracy versus 73.04% for the original FinBERT on the same held-out examples. Enable it with FINPILOT_SENTIMENT_MODEL=sentfin-v1 before starting the backend. Stock direction is evaluated separately.
 
-- Dated FinBERT sentiment supports a local headline import and classifies headlines from the preceding seven days through the official NYSE close.
-- P2 is complete under the revised scope. Automatic news and the real technical versus sentiment-enhanced comparison are future advancements after the core project. [Project TODO](docs/TODO.md#future-advancements)
+- Stock assessments automatically retrieve recent Yahoo Finance headlines for the requested symbol. FinBERT classifies up to 20 headlines from the preceding seven days on the local CPU.
+- P2 is complete under the revised scope. The historical technical versus sentiment-enhanced comparison still needs a dated news archive. [Project TODO](docs/TODO.md#future-advancements)
 - The technical-only model remains active and unchanged. Its existing report records **49.45% test accuracy** and **0.5002 ROC-AUC**. Recent evaluation-code corrections have not been followed by a new training run, so those metrics have not been regenerated. The old backtest results are marked superseded in the report.
-- The P1 physical-device check is still open: verify Expo Go can reach the backend over the same Wi-Fi network.
+- Verified on a Pixel 8 Pro over wireless ADB with automatic Yahoo Finance news, local FinBERT and no existing holdings. See [Android connection options](RUN.md).
 
 See the [project roadmap](.planning/ROADMAP.md), [current workflow state](.planning/STATE.md), and [project TODO](docs/TODO.md) for phase details and remaining work.
 
@@ -44,7 +44,7 @@ cd mobile
 npm start
 ```
 
-For web, run `npx expo start --web` from `mobile/`. The backend health endpoint is `http://127.0.0.1:8000/api/v1/health`. A physical Android device must use the computer's LAN IP, not `localhost`; the app has a server settings panel for configuring this address.
+For web, run `npx expo start --web` from `mobile/`. The backend health endpoint is `http://127.0.0.1:8000/api/v1/health`. Use the computer's LAN IP for direct Wi-Fi access or `127.0.0.1` with ADB reverse forwarding. Configure the address in Server settings.
 
 Detailed setup, demo-account, and run instructions are in [RUN.md](RUN.md).
 
@@ -63,11 +63,20 @@ From the repository root, run the following for noncommercial educational use. T
 ```powershell
 python -m pip install -r backend/requirements-sentiment.txt
 python ml/download_finbert.py
-$env:FINPILOT_HEADLINES_CSV = (Resolve-Path 'ml/datasets/headlines.csv').Path
+$env:OPENBLAS_NUM_THREADS = '1'
+$env:OMP_NUM_THREADS = '1'
 python -m uvicorn app.main:app --app-dir backend --port 8000
 ```
 
-Supply a UTF-8 CSV you have permission to use with columns `ticker,title,source,published_at,url` and optional `provider_id`. Provide an explicit time zone in ISO 8601 timestamps. The service loads weights from disk and displays the import's original source and publication time. For historical evaluation, run `python ml/training/compare_sentiment_models.py --help` for the required headline and OHLCV inputs.
+The default FinBERT engine reads the pinned float32 weights one layer at a time with NumPy. It processes at most 512 tokens per batch and keeps attention separate for each headline. On a memory-constrained PC, set `$env:OPENBLAS_NUM_THREADS='1'` and `$env:OMP_NUM_THREADS='1'` before starting one API worker. Set `FINPILOT_FINBERT_ENGINE=torch` to compare against the original Transformers implementation. The optional SEntFiN head continues to use PyTorch.
+
+The API waits up to 20 seconds for sentiment. If it times out, the price-based assessment remains available and a refresh can use the completed inference for up to five minutes. The mobile stock analysis request allows 45 seconds for market data, features and sentiment combined. A chart timeout leaves a successful risk assessment intact.
+
+For personal use, opening or refreshing a stock calls Yahoo Finance through yfinance with just the ticker. No API key, payment or CSV is required. FinPilot caches news per symbol for five minutes, filters by provider ticker tags, and requires a company or symbol mention for multi-stock stories. Coverage and access can vary. When the feed or model is unavailable the app explains the history-only fallback. Open **Factors → Market News & Sentiment** to review publisher links and timestamps.
+
+Current stock risk uses news up to the request time, including news after the latest completed price session. Historical predictions never request live news. Set `FINPILOT_LIVE_NEWS=0` to disable fetching. A configured `FINPILOT_HEADLINES_CSV` takes precedence and uses the official NYSE session close as its cutoff. Unset it to resume automatic fetching.
+
+For optional offline use, supply a UTF-8 CSV you have permission to use with columns `ticker,title,source,published_at,url` and optional `provider_id`. Provide an explicit time zone in ISO 8601 timestamps. The service loads weights from disk and displays the import's original source and publication time. For historical evaluation, run `python ml/training/compare_sentiment_models.py --help` for the required headline and OHLCV inputs.
 
 ## Verification
 
@@ -85,7 +94,7 @@ cd mobile
 npm run typecheck
 ```
 
-All 58 backend tests passed, including candidate rejection, promotion, and rollback. TypeScript and the Expo web build passed. The exported app connected to an isolated local API and displayed the active model, holdout results, and empty candidate and outcome states. Earlier checks also covered local FinBERT inference, FAISS retrieval, and the personal risk calculation.
+Backend tests cover candidate rejection, promotion, rollback, news filtering and historical cutoffs. TypeScript and the Expo web build passed. The exported app connected to an isolated local API and displayed the active model, holdout results, and empty candidate and outcome states. Earlier checks also covered local FinBERT inference, FAISS retrieval, and the personal risk calculation.
 
 ## Repository map
 

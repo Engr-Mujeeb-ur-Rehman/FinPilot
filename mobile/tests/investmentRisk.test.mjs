@@ -32,3 +32,9 @@ test('equal losses and sub-cent differences do not count as breaches', () => {
   assert.equal(result.breaches, 1);
   assert.equal(assessInvestmentRisk([], 500, 5, null).percentage, null);
 });
+
+test('small negative scores preserve the adjustment shown to the user', () => {
+  const result = assessInvestmentRisk([0.10], 1000, 100, -0.0049);
+  assert.equal(result.stressPercent, 0.245);
+  assert.equal(result.breaches, 1);
+});

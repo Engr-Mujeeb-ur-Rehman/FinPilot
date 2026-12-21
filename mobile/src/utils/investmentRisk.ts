@@ -12,6 +12,6 @@ export function assessInvestmentRisk(
     breaches,
     percentage: losses.length ? 100 * breaches / losses.length : null,
     largestLoss: losses.length ? Math.max(...losses) : 0,
-    stressPercent: Math.round((stress - 1) * 100),
+    stressPercent: Number(((stress - 1) * 100).toFixed(3)),
   };
 }

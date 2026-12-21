@@ -4,6 +4,8 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Dimensions,
+  Linking,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -86,13 +88,13 @@ function getSentimentUnavailableMessage(reason: SentimentUnavailableReason | nul
     case 'model_unavailable':
       return 'The sentiment model is unavailable. Technical analysis is still available.';
     case 'no_valid_headlines':
-      return 'No eligible, dated headlines are available for this session.';
+      return 'No matching headlines were found in the last seven days.';
     case 'service_unavailable':
       return 'The sentiment service is temporarily unavailable. Technical analysis is still available.';
     case 'not_configured':
     case 'source_unavailable':
     default:
-      return 'No approved news source is configured; sentiment is unavailable. Technical baseline only.';
+      return 'News is unavailable. Pull down to retry. Price-based risk is still available.';
   }
 }
 
@@ -132,10 +134,16 @@ export function StockDetailScreen({ route }: Props) {
       try {
         if (backendStatus === 'connected') {
           const [history, remoteAnalysis] = await Promise.all([
-            fetchStockHistory(apiBaseUrl, ticker, selectedPeriod),
+            fetchStockHistory(apiBaseUrl, ticker, selectedPeriod).catch(() => null),
             fetchStockAnalysis(apiBaseUrl, ticker).catch(() => null),
           ]);
-          if (history.bars.length > 0) {
+          // A slow chart must never replace verified risk scenarios with sample data.
+          if (!history?.bars.length && remoteAnalysis) {
+            setBars([]);
+            setAnalysis(remoteAnalysis);
+            return;
+          }
+          if (history?.bars.length) {
             setBars(history.bars);
             cacheBars(ticker, history.bars);
             setAnalysis(
@@ -326,7 +334,10 @@ export function StockDetailScreen({ route }: Props) {
  <View style={atlasTab !== 'risk' ? {display:'none'} : undefined}>
    <InvestmentRisk key={analysis.ticker} analysis={analysis} existingValue={analysis.data_status === 'sample' ? 0 : holdings.reduce((total, item) => item.ticker === analysis.ticker ? total + item.quantity * analysis.last_completed_close : total, 0)} />
  </View>
- {atlasTab==='price'&&<>{/* 4. Historical OHLCV & Technical Indicators Card */}
+ {atlasTab === 'price' && !bars.length && (
+   <Card><Text style={{color: colors.textPrimary}}>Price chart unavailable. Pull down to retry.</Text></Card>
+ )}
+ {atlasTab==='price' && bars.length > 0 && <>{/* 4. Historical OHLCV & Technical Indicators Card */}
             <Card>
               <SectionHeader
                 title="Historical OHLCV & Indicators"
@@ -920,7 +931,7 @@ export function StockDetailScreen({ route }: Props) {
                           ? 'trending-down'
                           : 'minus'
                     }
-                    label={`${analysis.sentiment.label} (${analysis.sentiment.score === null ? 'n/a' : (analysis.sentiment.score >= 0 ? '+' : '') + analysis.sentiment.score.toFixed(2)})`}
+                    label={`${analysis.sentiment.label} (${analysis.sentiment.score === null ? 'n/a' : (analysis.sentiment.score >= 0 ? '+' : '') + analysis.sentiment.score.toFixed(4)})`}
                     tabular
                   />
                 ) : (
@@ -943,8 +954,10 @@ export function StockDetailScreen({ route }: Props) {
               ) : (
                 <View style={styles.headlinesList}>
                   <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
-                    {analysis.sentiment.headline_count} dated headlines from a local import · {analysis.sentiment.model}{' '}
-                    {analysis.sentiment.model_revision} · as of {analysis.sentiment.as_of_session}
+                    {analysis.sentiment.headline_count} headlines · {analysis.sentiment.model}{'\n'}
+                    {analysis.sentiment.headlines[0]?.provider_id?.startsWith('yahoo:')
+                      ? `Yahoo Finance · Fetched ${new Date(analysis.sentiment.retrieved_at!).toLocaleString()}`
+                      : `Local import · Through ${analysis.sentiment.as_of_session}`}
                   </Text>
                   <Text style={[TYPOGRAPHY.metadata, { color: colors.textMuted }]}>
                     Sentiment describes headline tone, not the probability of a stock-price move.
@@ -957,8 +970,14 @@ export function StockDetailScreen({ route }: Props) {
                         idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
                       ]}
                     >
-                      <Text style={[TYPOGRAPHY.body, { color: colors.textPrimary }]}>
-                        {headline.title}
+                      <Text
+                        style={[TYPOGRAPHY.body, { color: colors.textPrimary }]}
+                        accessibilityRole={headline.url?.startsWith('https://') ? 'link' : undefined}
+                        onPress={headline.url?.startsWith('https://') ? () => {
+                          Linking.openURL(headline.url!).catch(() => Alert.alert('Unable to open this article'));
+                        } : undefined}
+                      >
+                        {headline.title}{headline.url?.startsWith('https://') ? ' ↗' : ''}
                       </Text>
                       <View style={styles.headlineMeta}>
                         <Text

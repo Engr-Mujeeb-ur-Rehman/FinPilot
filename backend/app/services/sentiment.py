@@ -16,6 +16,7 @@ import threading
 import time
 
 from app.services import sentfin
+from app.services.live_news import fetch_news
 from app.services.news_provider import LocalNewsUnavailable, load_local_headlines, local_news_configured
 
 _TICKER_PATTERN = re.compile(r"^[A-Z]{1,5}$")
@@ -37,7 +38,8 @@ _cache_lock = threading.Lock()
 # Keep one inference running and at most one waiting, even during repeated refreshes.
 _classifier = ThreadPoolExecutor(max_workers=1, thread_name_prefix="finpilot-sentiment")
 _classifier_slots = threading.BoundedSemaphore(2)
-_CLASSIFICATION_TIMEOUT = 3.0
+# Bound cold CPU inference independently of market data and chart requests.
+_CLASSIFICATION_TIMEOUT = 20.0
 
 
 @dataclass(frozen=True)
@@ -74,12 +76,17 @@ def unavailable_sentiment(
     }
 
 
-def get_stock_sentiment(ticker: str, as_of_session: str) -> dict[str, object]:
-    if not local_news_configured():
-        return unavailable_sentiment("source_unavailable", as_of_session=as_of_session)
+def get_stock_sentiment(ticker: str, as_of_session: str, *, live: bool = False) -> dict[str, object]:
+    fetched = None
     try:
-        cutoff = nyse_close_utc(as_of_session)
-        records = load_local_headlines(ticker)
+        if local_news_configured():
+            cutoff = nyse_close_utc(as_of_session)
+            records = load_local_headlines(ticker)
+        elif live and os.getenv("FINPILOT_LIVE_NEWS", "1").strip().lower() in {"1", "true", "yes"}:
+            records, fetched = fetch_news(ticker)
+            cutoff = datetime.now(timezone.utc)
+        else:
+            return unavailable_sentiment("source_unavailable", as_of_session=as_of_session)
     except (LocalNewsUnavailable, ValueError) as exc:
         reason = str(exc) if str(exc) in {"not_configured", "source_unavailable"} else "source_unavailable"
         return unavailable_sentiment(reason, as_of_session=as_of_session)
@@ -136,7 +143,7 @@ def get_stock_sentiment(ticker: str, as_of_session: str) -> dict[str, object]:
         "model": _MODEL_NAME,
         "model_revision": _MODEL_REVISION,
         "as_of_session": as_of_session,
-        "retrieved_at": datetime.now(timezone.utc),
+        "retrieved_at": fetched or datetime.now(timezone.utc),
         "headlines": items,
     }
 
@@ -178,6 +185,9 @@ def _load_finbert() -> tuple[object, object]:
     global _model_bundle
     if _SENTIMENT_MODEL not in ("finbert", sentfin.VERSION):
         raise SentimentUnavailableError("Invalid FINPILOT_SENTIMENT_MODEL")
+    engine = os.getenv("FINPILOT_FINBERT_ENGINE", "numpy").strip().lower()
+    if engine not in {"numpy", "torch"}:
+        raise SentimentUnavailableError("Invalid FinBERT engine")
     with _model_lock:
         if _model_bundle is not None:
             return _model_bundle
@@ -189,6 +199,11 @@ def _load_finbert() -> tuple[object, object]:
         except OSError as exc:
             raise SentimentUnavailableError("Approved local FinBERT revision is missing") from exc
         try:
+            if not _USE_SENTFIN and engine == "numpy":
+                from app.services.finbert_cpu import FinBertCPU
+
+                _model_bundle = (None, FinBertCPU(directory))
+                return _model_bundle
             from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
             tokenizer = AutoTokenizer.from_pretrained(str(directory), local_files_only=True)
@@ -198,7 +213,7 @@ def _load_finbert() -> tuple[object, object]:
             model.eval()
             if _USE_SENTFIN:
                 model = sentfin.SentfinClassifier(model, FINBERT_REVISION)
-        except (ImportError, OSError, ValueError, RuntimeError) as exc:
+        except (ImportError, OSError, ValueError, RuntimeError, KeyError) as exc:
             raise SentimentUnavailableError("Local FinBERT model is unavailable") from exc
         _model_bundle = (tokenizer, model)
         return _model_bundle
@@ -222,24 +237,30 @@ def classify_finbert(texts: list[str]) -> list[dict[str, float]]:
                 missing.append((index, key, text))
     if missing:
         try:
-            import torch
+            texts_to_score = [text for _, _, text in missing]
+            if tokenizer is None:
+                probabilities = model.predict(texts_to_score)
+            else:
+                import torch
 
-            encoded = tokenizer(
-                [text for _, _, text in missing], return_tensors="pt", padding=True,
-                truncation=True, max_length=512,
-            )
-            with torch.inference_mode():
-                output = model(**encoded)
-                scores = torch.softmax(output.logits, dim=-1).cpu().tolist()
-            labels = {int(index): str(label).lower() for index, label in model.config.id2label.items()}
-            for (index, key, _), score_row in zip(missing, scores):
-                row = _validate_probabilities({labels[i]: float(score) for i, score in enumerate(score_row)})
+                labels = {int(i): str(label).lower() for i, label in model.config.id2label.items()}
+                probabilities = []
+                with torch.inference_mode():
+                    for start in range(0, len(texts_to_score), 4):
+                        encoded = tokenizer(
+                            texts_to_score[start:start + 4], return_tensors="pt", padding=True,
+                            truncation=True, max_length=512,
+                        )
+                        scores = torch.softmax(model(**encoded).logits, dim=-1).cpu().tolist()
+                        probabilities.extend({labels[i]: score for i, score in enumerate(row)} for row in scores)
+            for (index, key, _), raw in zip(missing, probabilities):
+                row = _validate_probabilities(raw)
                 results[index] = row
                 with _cache_lock:
                     if len(_inference_cache) >= 512:
                         _inference_cache.clear()
                     _inference_cache[key] = (now + INFERENCE_CACHE_TTL, row.copy())
-        except (ImportError, KeyError, ValueError, RuntimeError, AttributeError) as exc:
+        except (ImportError, OSError, KeyError, ValueError, RuntimeError, AttributeError) as exc:
             raise SentimentUnavailableError("FinBERT inference failed") from exc
     if any(row is None for row in results):
         raise SentimentUnavailableError("FinBERT inference returned an incomplete batch")

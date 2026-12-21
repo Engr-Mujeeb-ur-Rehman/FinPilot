@@ -270,7 +270,7 @@ def test_stock_analysis_isolates_known_sentiment_unavailability(
     stub_market_data,
     monkeypatch,
 ):
-    def unavailable(ticker: str, as_of_session: str):
+    def unavailable(ticker: str, as_of_session: str, **kwargs):
         raise SentimentUnavailableError("controlled unavailable state")
 
     monkeypatch.setattr("app.api.routes.get_stock_sentiment", unavailable)
