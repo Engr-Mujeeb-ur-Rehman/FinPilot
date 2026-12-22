@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = "expo.modules.finpilot"
+version = "1.0.0"
+android {
+  defaultConfig {
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+  namespace "expo.modules.finpilot"
+}
+dependencies {
+  implementation "com.microsoft.onnxruntime:onnxruntime-android:1.22.0"
+}

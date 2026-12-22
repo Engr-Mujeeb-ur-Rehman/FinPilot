@@ -203,7 +203,7 @@ export function ProfileScreen() {
         {accountFeedback ? <FormAlert variant="success" message={accountFeedback} /> : null}
 
 {section==='account'&&<>{user&&<Card style={{backgroundColor:colors.accentSoft,gap:8}}><Text style={[TYPOGRAPHY.screenTitle,{color:colors.textPrimary}]}>{user.full_name}</Text><Text style={[TYPOGRAPHY.body,{color:colors.textSecondary}]}>{user.email}</Text><Text style={[TYPOGRAPHY.metadata,{color:colors.textSecondary}]}>{isAdmin?'Administrator':'Member'} · Joined {formatDateTime(user.created_at)}</Text><Text style={[TYPOGRAPHY.metadata,{color:colors.textSecondary}]}>Last sign-in {formatDateTime(user.last_login_at)}</Text></Card>}
- <Card><AtlasRow title="Edit display name" onPress={()=>{setAccountFeedback(null);setNameDraft(user?.full_name??'');setNameError(null);setEditNameOpen(true);}}/><AtlasRow title="Change password" onPress={()=>{setCurrentPassword('');setNewPassword('');setConfirmNewPassword('');setPasswordFormError(null);setPasswordModalOpen(true);}}/><AtlasRow title="Risk profile" detail={riskTolerance} onPress={()=>setSection('risk')}/><AtlasRow title="Preferences" detail={resolvedTheme+' appearance'} onPress={()=>setSection('preferences')}/><AtlasRow title="Server connection" detail={backendStatus} onPress={()=>setSection('connection')}/>
+ <Card><AtlasRow title="Edit display name" onPress={()=>{setAccountFeedback(null);setNameDraft(user?.full_name??'');setNameError(null);setEditNameOpen(true);}}/><AtlasRow title="Change password" onPress={()=>{setCurrentPassword('');setNewPassword('');setConfirmNewPassword('');setPasswordFormError(null);setPasswordModalOpen(true);}}/><AtlasRow title="Risk profile" detail={riskTolerance} onPress={()=>setSection('risk')}/><AtlasRow title="Preferences" detail={resolvedTheme+' appearance'} onPress={()=>setSection('preferences')}/>{__DEV__ && <AtlasRow title="Server connection" detail={backendStatus} onPress={()=>setSection('connection')}/>}
  {isAdmin&&<AtlasRow title="Administration" detail="Manage users and permissions" onPress={()=>navigation.navigate('AdminTab')}/>}
  <AtlasRow title="About FinPilot" onPress={()=>setSection('about')}/></Card><Button label="Sign out" variant="outline" onPress={handleSignOut} loading={signingOut}/></>}
  {section==='preferences'&&<>{/* 1. Appearance Selector */}
@@ -293,7 +293,7 @@ export function ProfileScreen() {
             </Text>
           ) : null}
         </Card></>}
-{section==='preferences'&&<>{/* 4. Demo Data Controls */}
+{__DEV__ && section==='preferences'&&<>{/* 4. Demo Data Controls */}
         <Card><SectionHeader
             title="Demo Data Controls"
             subtitle="Restore seeded holdings, saved predictions, and Moderate profile"

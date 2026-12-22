@@ -399,6 +399,7 @@ export function optimizePortfolioLongOnly(
   barsByTicker: Record<string, StockBar[]>,
   riskTolerance: RiskTolerance,
   asOfSession: string,
+  cap?: number,
 ): PortfolioOptimizationResult {
   const n = holdings.length;
   if (n < 2) {
@@ -427,7 +428,7 @@ export function optimizePortfolioLongOnly(
     };
   }
 
-  const maxCap = getRiskMaxWeightCap(riskTolerance, n);
+  const maxCap = cap ?? getRiskMaxWeightCap(riskTolerance, n);
   const risk = computePortfolioRisk(holdings, barsByTicker, asOfSession, 'sample');
   if (n * maxCap < 1 - 1e-9) {
     return {

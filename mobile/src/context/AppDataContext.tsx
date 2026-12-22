@@ -256,7 +256,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     async function hydrate() {
       let resolvedUrl = getDefaultApiBaseUrl();
       try {
-        const storedUrl = await AsyncStorage.getItem(API_URL_KEY);
+        const storedUrl = __DEV__ ? await AsyncStorage.getItem(API_URL_KEY) : null;
         if (!active) return;
 
         const cleanedStored = storedUrl ? normalizeBaseUrl(storedUrl) : '';
@@ -283,6 +283,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setApiBaseUrl = useCallback(async (nextUrl: string) => {
+    if (!__DEV__) throw new Error('The release server cannot be changed.');
     const cleaned = normalizeBaseUrl(nextUrl);
     setApiBaseUrlState(cleaned);
     await AsyncStorage.setItem(API_URL_KEY, cleaned).catch(() => {});
@@ -422,6 +423,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             apiBaseUrl,
             analysis.ticker,
             analysis.as_of_session,
+            analysis,
           );
           if (workspaceRef.current !== owner) return remoteResult;
           const refreshed = await fetchPredictionsHistory(apiBaseUrl, 40).catch(() => null);

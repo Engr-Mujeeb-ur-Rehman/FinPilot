@@ -2,12 +2,21 @@
   "expo": {
     "name": "FinPilot",
     "slug": "finpilot",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "finpilot",
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/flight.png",
+          "imageWidth": 220,
+          "backgroundColor": "#193D34"
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": false,
@@ -15,12 +24,21 @@
     },
     "android": {
       "package": "com.finpilot.app",
+      "allowBackup": false,
       "adaptiveIcon": {
-        "backgroundColor": "#FAF8F5"
-      }
+        "backgroundColor": "#193D34",
+        "foregroundImage": "./assets/flight.png"
+      },
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "versionCode": 2
     },
     "web": {
       "bundler": "metro"
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }

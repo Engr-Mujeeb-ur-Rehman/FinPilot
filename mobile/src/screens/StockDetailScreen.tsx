@@ -38,7 +38,7 @@ import {
   generateSampleBars,
 } from '../data/sampleData';
 import { MarketsStackParamList } from '../navigation/types';
-import { fetchStockAnalysis, fetchStockHistory } from '../services/api';
+import { standalone, fetchStockAnalysis, fetchStockHistory } from '../services/api';
 import { useTheme } from '../theme/ThemeContext';
 import {
   FONT_FAMILIES,
@@ -117,6 +117,7 @@ export function StockDetailScreen({ route }: Props) {
   const [period, setPeriod] = useState<HistoryPeriod>('3mo');
   const [activeIndicators, setActiveIndicators] = useState<IndicatorKey[]>(['SMA']);
   const [bars, setBars] = useState<StockBar[]>([]);
+  const [priceError, setPriceError] = useState('');
   const [analysis, setAnalysis] = useState<StockAnalysis | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -126,6 +127,7 @@ export function StockDetailScreen({ route }: Props) {
     message: string;
   } | null>(null);
 
+  const canFetchPrices = standalone || backendStatus === 'connected';
   const loadStockData = useCallback(
     async (selectedPeriod: HistoryPeriod, isRefresh = false) => {
       if (isRefresh) setRefreshing(true);
@@ -133,11 +135,15 @@ export function StockDetailScreen({ route }: Props) {
       setSaveFeedback(null);
 
       try {
-        if (backendStatus === 'connected') {
+        if (canFetchPrices) {
           const [history, remoteAnalysis] = await Promise.all([
             fetchStockHistory(apiBaseUrl, ticker, selectedPeriod).catch(() => null),
-            fetchStockAnalysis(apiBaseUrl, ticker).catch(() => null),
+            fetchStockAnalysis(apiBaseUrl, ticker).catch((error) => {
+              if (!__DEV__) throw error;
+              return null;
+            }),
           ]);
+          if (!__DEV__ && !remoteAnalysis) throw new Error('Analysis unavailable');
           // A slow chart must never replace verified risk scenarios with sample data.
           if (!history?.bars.length && remoteAnalysis) {
             setBars([]);
@@ -161,7 +167,17 @@ export function StockDetailScreen({ route }: Props) {
           }
         }
         throw new Error('Use sample fallback');
-      } catch {
+      } catch (error) {
+        if (!__DEV__) {
+          const message = error instanceof Error ? error.message : '';
+          setPriceError(message.startsWith('Choose a US') || message.startsWith('Prices are out') ||
+            message.startsWith('Market data is') || message.startsWith('No completed trading')
+            ? message : '');
+
+          setBars([]);
+          setAnalysis(null);
+          return;
+        }
         const fullSample = SAMPLE_BARS_MAP[ticker] ?? generateSampleBars(ticker, 90);
         const periodMeta = PERIODS.find((p) => p.value === selectedPeriod) ?? PERIODS[1];
         const sliced = fullSample.slice(Math.max(0, fullSample.length - periodMeta.sliceCount));
@@ -181,7 +197,7 @@ export function StockDetailScreen({ route }: Props) {
         setRefreshing(false);
       }
     },
-    [apiBaseUrl, backendStatus, cacheBars, ticker],
+    [apiBaseUrl, canFetchPrices, cacheBars, ticker],
   );
 
   useEffect(() => {
@@ -326,7 +342,15 @@ export function StockDetailScreen({ route }: Props) {
           }}
         />
 
-        {loading || !analysis ? (
+        {!loading && !analysis ? (
+          <View style={{gap:16}}>
+            <Text style={[TYPOGRAPHY.body,{color:colors.textPrimary}]}>We couldn’t check {ticker} right now</Text>
+            <Text style={[TYPOGRAPHY.body,{color:colors.textSecondary}]}>{priceError || 'Check your connection and choose a US stock with at least 50 completed trading days. We need recent prices to calculate your risk.'}</Text>
+            <Pressable accessibilityRole="button" onPress={()=>loadStockData(period)} style={{padding:16,backgroundColor:colors.accentSoft,borderRadius:16}}>
+              <Text style={[TYPOGRAPHY.body,{color:colors.textPrimary}]}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : loading || !analysis ? (
           <StateView kind="loading" skeletonCount={4} />
         ) : (
           <>

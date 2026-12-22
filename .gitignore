@@ -2,6 +2,14 @@
 .env
 .env.*
 !.env.example
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.dev.vars*
+.dev.vars*
+.wrangler/
+keystore.properties
 *.pem
 *.key
 data/.jwt_secret
@@ -23,6 +31,7 @@ dist/
 build/
 web-build/
 *.apk
+*.apk.idsig
 *.aab
 
 # Databases / user data
@@ -37,6 +46,8 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+mobile/modules/finpilot-model/android/src/main/assets/
+/mobile/android/
 ml/artifacts/*
 !ml/artifacts/.gitkeep
 ml/datasets/*

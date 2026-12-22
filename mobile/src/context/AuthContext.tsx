@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import React, {
   createContext,
   useCallback,
@@ -77,7 +79,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<StoredSession | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const restoredRef = useRef<string | null>(null);
-  const sessionKey = `finpilot.authSession.v2:${apiBaseUrl}`;
+  const legacyKey = `finpilot.authSession.v2:${apiBaseUrl}`;
+  const sessionKey = Platform.OS === 'web' ? legacyKey
+    : 'finpilot.v3.' + Array.from(apiBaseUrl, c => c.charCodeAt(0).toString(16)).join('-');
   const sessionRevision = useRef(0);
 
   const persist = useCallback(async (next: StoredSession | null) => {
@@ -88,9 +92,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStatus(next ? 'signedIn' : 'signedOut');
     try {
       if (next) {
-        await AsyncStorage.setItem(sessionKey, JSON.stringify(next));
+        if (Platform.OS === 'web') await AsyncStorage.setItem(sessionKey, JSON.stringify(next));
+        else await SecureStore.setItemAsync(sessionKey, JSON.stringify(next));
       } else {
-        await AsyncStorage.removeItem(sessionKey);
+        if (Platform.OS === 'web') await AsyncStorage.removeItem(sessionKey);
+        else await SecureStore.deleteItemAsync(sessionKey);
       }
     } catch {
       // Non-fatal: session simply won't survive an app restart.
@@ -134,7 +140,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       let stored: StoredSession | null = null;
       try {
-        const raw = await AsyncStorage.getItem(sessionKey);
+        // Discard plaintext native sessions and ask for a fresh login after upgrade.
+        if (Platform.OS !== 'web') await AsyncStorage.removeItem(legacyKey);
+        const raw = Platform.OS === 'web' ? await AsyncStorage.getItem(sessionKey)
+          : await SecureStore.getItemAsync(sessionKey);
         stored = raw ? (JSON.parse(raw) as StoredSession) : null;
       } catch {
         stored = null;
@@ -162,7 +171,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // 401 is handled by the unauthorized handler; offline keeps the cached user.
       }
     })();
-  }, [hydrated, apiBaseUrl, sessionKey, clearUserWorkspace, openUserWorkspace, persist, syncAuthenticatedWorkspace]);
+  }, [hydrated, apiBaseUrl, legacyKey, sessionKey, clearUserWorkspace, openUserWorkspace, persist, syncAuthenticatedWorkspace]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {

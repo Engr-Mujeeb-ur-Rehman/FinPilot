@@ -1,5 +1,8 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import * as device from './androidMarket';
+import { computePortfolioRisk, optimizePortfolioLongOnly } from '../utils/finance';
+export const standalone = !__DEV__ && Platform.OS === 'android';
 
 import {
   AdminStats,
@@ -48,6 +51,7 @@ function detectExpoLanHost(): string | null {
 }
 
 export function getDefaultApiBaseUrl(): string {
+  if (standalone) return 'https://finpilot-p4.finpilot-mujeeb.workers.dev/api/v1';
   const envUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
   if (envUrl && envUrl.trim().length > 0) {
     return normalizeBaseUrl(envUrl);
@@ -112,6 +116,13 @@ async function fetchJson<T>(
   init?: RequestInit,
   timeoutMs = 5500,
 ): Promise<T> {
+  if (
+    !__DEV__ &&
+    Platform.OS !== 'web' &&
+    (!baseUrl.startsWith('https://') || normalizeBaseUrl(baseUrl) !== getDefaultApiBaseUrl())
+  ) {
+    throw new ApiRequestError('This release needs a secure FinPilot server.');
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const normalizedBase = normalizeBaseUrl(baseUrl);
@@ -178,6 +189,7 @@ export async function checkBackendHealth(baseUrl: string): Promise<HealthRespons
 }
 
 export async function fetchStockSummary(baseUrl: string, ticker: string): Promise<StockSummary> {
+  if (standalone) return device.summarize(await device.history(ticker.trim().toUpperCase(), '1mo'));
   const symbol = ticker.trim().toUpperCase();
   const [summary, history] = await Promise.all([
     fetchJson<{
@@ -191,12 +203,13 @@ export async function fetchStockSummary(baseUrl: string, ticker: string): Promis
     }>(baseUrl, `/stocks/${encodeURIComponent(symbol)}`),
     fetchJson<{
       bars: StockBar[];
-    }>(baseUrl, `/stocks/${encodeURIComponent(symbol)}/history?period=1mo`).catch(() => ({ bars: [] })),
+    }>(baseUrl, `/stocks/${encodeURIComponent(symbol)}/history?period=1mo`).catch(() => ({
+      bars: [],
+    })),
   ]);
 
   const bars = history.bars ?? [];
-  const prevClose =
-    bars.length >= 2 ? bars[bars.length - 2].close : summary.last_completed_close;
+  const prevClose = bars.length >= 2 ? bars[bars.length - 2].close : summary.last_completed_close;
   const changePct =
     prevClose > 0 ? ((summary.last_completed_close - prevClose) / prevClose) * 100 : 0;
   const meta = COMPANY_LOOKUP[symbol];
@@ -222,6 +235,7 @@ export async function fetchStockHistory(
   ticker: string,
   period: HistoryPeriod = '3mo',
 ): Promise<StockHistory> {
+  if (standalone) return device.history(ticker.trim().toUpperCase(), period);
   const symbol = ticker.trim().toUpperCase();
   return fetchJson<StockHistory>(
     baseUrl,
@@ -275,12 +289,7 @@ export async function createRemotePortfolio(
 }
 
 export async function resetRemoteDemoPortfolio(baseUrl: string): Promise<RemotePortfolio> {
-  return fetchJson<RemotePortfolio>(
-    baseUrl,
-    '/portfolios/reset-demo',
-    { method: 'POST' },
-    10000,
-  );
+  return fetchJson<RemotePortfolio>(baseUrl, '/portfolios/reset-demo', { method: 'POST' }, 10000);
 }
 
 export async function addRemoteHolding(
@@ -316,11 +325,37 @@ export async function deleteRemoteHolding(
   });
 }
 
+async function portfolioPrices(baseUrl: string, id: number, lookback = 252) {
+  const portfolio = (await fetchPortfolios(baseUrl)).find((p) => p.id === id);
+  if (!portfolio) throw Error('Portfolio unavailable');
+  const holdings = portfolio.holdings.map((h) => ({ ...h, id: String(h.id) }));
+  const series = await Promise.all(holdings.map((h) => device.history(h.ticker, '1y')));
+  const common = series
+    .reduce(
+      (days, s) => {
+        const sessions = new Set(s.bars.map((b) => b.session));
+        return days.filter((d) => sessions.has(d));
+      },
+      series[0]?.bars.map((b) => b.session) ?? [],
+    )
+    .slice(-lookback - 1);
+  if (common.length < 2) throw Error('Not enough shared trading days.');
+  const included = new Set(common);
+  const bars = Object.fromEntries(
+    series.map((s) => [s.ticker, s.bars.filter((b) => included.has(b.session))]),
+  );
+  return { holdings, bars, date: common[common.length - 1] };
+}
+
 export async function analyzeRemotePortfolio(
   baseUrl: string,
   portfolioId: number,
   lookbackSessions = 252,
 ): Promise<PortfolioRiskMetrics> {
+  if (standalone) {
+    const p = await portfolioPrices(baseUrl, portfolioId, lookbackSessions);
+    return computePortfolioRisk(p.holdings, p.bars, p.date, 'provider');
+  }
   const res = await fetchJson<{
     portfolio_id: number;
     data_status: DataSourceStatus;
@@ -381,6 +416,16 @@ export async function optimizeRemotePortfolio(
   portfolioId: number,
   maxSingleAssetWeight?: number,
 ): Promise<PortfolioOptimizationResult> {
+  if (standalone) {
+    const p = await portfolioPrices(baseUrl, portfolioId);
+    return optimizePortfolioLongOnly(
+      p.holdings,
+      p.bars,
+      (await fetchPreferences(baseUrl)).risk_level,
+      p.date,
+      maxSingleAssetWeight,
+    );
+  }
   const res = await fetchJson<{
     portfolio_id: number;
     status: 'optimal' | 'infeasible';
@@ -437,10 +482,8 @@ export async function optimizeRemotePortfolio(
 
 // --- Stock ML Analysis & Predictions -------------------------------------------
 
-export async function fetchStockAnalysis(
-  baseUrl: string,
-  ticker: string,
-): Promise<StockAnalysis> {
+export async function fetchStockAnalysis(baseUrl: string, ticker: string): Promise<StockAnalysis> {
+  if (standalone) return device.analyze(ticker.trim().toUpperCase());
   const symbol = ticker.trim().toUpperCase();
   const raw = await fetchJson<{
     ticker: string;
@@ -557,6 +600,7 @@ export async function postSavePrediction(
   baseUrl: string,
   ticker: string,
   asOfSession?: string,
+  analysis?: StockAnalysis,
 ): Promise<{ created: boolean; record: SavedPrediction }> {
   const res = await fetchJson<RemoteSavedPrediction>(
     baseUrl,
@@ -566,6 +610,14 @@ export async function postSavePrediction(
       body: JSON.stringify({
         ticker: ticker.trim().toUpperCase(),
         ...(asOfSession ? { as_of_session: asOfSession } : {}),
+        ...(standalone && analysis
+          ? {
+              features: analysis.features,
+              target_session: analysis.target_session,
+              probability_up: analysis.prediction.probability_up,
+              as_of_close: analysis.last_completed_close,
+            }
+          : {}),
         save: true,
       }),
     },
@@ -585,7 +637,50 @@ export async function fetchPredictionsHistory(
     baseUrl,
     `/predictions/history?limit=${limit}`,
   );
-  return rows.map(mapSavedPrediction);
+  const records = rows.slice(0, limit).map(mapSavedPrediction);
+  if (!standalone) return records;
+  const owner = authSession;
+  const pending = records.filter(
+    (p) =>
+      p.outcome_status === 'pending' && p.target_session <= new Date().toISOString().slice(0, 10),
+  );
+  const tickers = [...new Set(pending.map((p) => p.ticker))].slice(0, 5);
+  const outcomes = (
+    await Promise.all(
+      tickers.map(async (ticker) => {
+        const data = await device.history(ticker, '1y').catch(() => null);
+        if (!data) return [];
+        return pending
+          .filter((p) => p.ticker === ticker)
+          .flatMap((p) => {
+            const entry = data.bars.find((b) => b.session === p.as_of_session);
+            const target = data.bars.find((b) => b.session === p.target_session);
+            if (!entry || !target) return [];
+            // Keep both prices on the same split/dividend adjustment basis.
+            const close = p.as_of_close * (target.close / entry.close);
+            return [{ id: Number(p.id), session: p.target_session, close }];
+          });
+      }),
+    )
+  )
+    .flat()
+    .slice(0, 40);
+  if (!outcomes.length || !owner || owner !== authSession) return records;
+  try {
+    await fetchJson<void>(baseUrl, '/predictions/outcomes', {
+      method: 'POST',
+      body: JSON.stringify({ outcomes }),
+    });
+    for (const result of outcomes) {
+      const p = records.find((r) => Number(r.id) === result.id)!;
+      p.realized_close = result.close;
+      p.realized_direction = result.close > p.as_of_close ? 'UP' : 'DOWN';
+      p.outcome_status = p.direction === p.realized_direction ? 'correct' : 'incorrect';
+    }
+  } catch {
+    /* Retry on the next history refresh. */
+  }
+  return records;
 }
 
 export async function fetchSimilarExperiences(

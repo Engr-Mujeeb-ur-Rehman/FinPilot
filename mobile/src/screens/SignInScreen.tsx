@@ -71,7 +71,7 @@ export function SignInScreen({ navigation, route }: Props) {
       subtitle="Access your portfolio risk workspace, saved predictions, and account preferences."
       footer={
         <>
-          {/* Quick Demo Credentials Card */}
+          {__DEV__ && (
           <View
             style={[
               styles.demoBox,
@@ -119,7 +119,8 @@ export function SignInScreen({ navigation, route }: Props) {
             </View>
           </View>
 
-          <ServerSettingsPanel />
+          )}
+          {__DEV__ && <ServerSettingsPanel />}
         </>
       }
     >

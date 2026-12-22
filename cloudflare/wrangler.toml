@@ -1,0 +1,11 @@
+name = "finpilot-p4"
+main = "src/index.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "finpilot-p4"
+database_id = "d3fc91a0-4619-4906-b514-740cda48ab7e"
+migrations_dir = "migrations"

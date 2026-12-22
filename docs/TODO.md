@@ -5,7 +5,7 @@ sequence is tracked in [.planning/ROADMAP.md](../.planning/ROADMAP.md); this fil
 work required to reach the final demo.
 
 **Last updated:** 2026-12-21
-**Current phase:** Core implementation complete through P3
+**Current phase:** P4 — Standalone Android release
 
 **Current status:** P3 software, release checks, web acceptance, and demo preparation are complete. The physical Android check passed over wireless ADB. A real candidate release awaits a fresh holdout with enough completed sessions.
 **Execution mode:** Solo developer. Complete both assigned workstreams and self-review before advancing each phase.
@@ -63,6 +63,21 @@ work required to reach the final demo.
 - `[x]` Document reproducible setup, release operations, demo flow, and viva topics in [RUN.md](../RUN.md#p3-model-operations).
 
 **P3 progress:** Complete (4/4). Verification: 58 backend tests, TypeScript, web export, and local browser monitoring checks.
+
+## P4 — Standalone Android release on free services
+
+Target a signed APK with a Cloudflare Worker, persistent D1 storage and local Android model inference. Use free plans only. Keep the local FastAPI project available for development. Never upload the developer database, session tokens or signing keys.
+
+1. `[x]` Production security and configuration. Protect native sessions, remove demo access in releases, enforce HTTPS and test authorization.
+2. `[x]` Deploy the D1 database and verify versioned schema migrations and account isolation.
+3. `[x]` Deploy the Cloudflare API and validate the on-device FinBERT and direction models against reference outputs.
+4. `[x]` Connect the mobile application to the deployed HTTPS API and verify account, news, risk and portfolio flows.
+5. `[x]` Create the application icon and splash screen.
+6. `[x]` Build a signed standalone release APK and verify its signature.
+7. `[x]` Install on the Pixel 8 Pro and test from a fresh account with zero holdings.
+8. `[ ]` Confirm sign-in, live prices, news, risk and persistence over mobile data with the laptop switched off.
+
+**P4 progress:** 7/8 verified. D1 migrations and Worker deployed. Live and local two-account isolation, desktop ONNX and XGBoost parity checks and a live AAPL smoke test passed. ARM64 APK signed and verified with APK Signature Schemes v2 and v3. Version 0.1.1 installed over 0.1.0 on Pixel 8 Pro. Verified zero-holdings AAPL risk with 16 headlines, TSLA search and refresh, unavailable-symbol retry, MSFT recovery and logout. Cellular verification with the laptop off remains open. See the [release guide](ANDROID_RELEASE.md).
 
 ## Future Advancements
 

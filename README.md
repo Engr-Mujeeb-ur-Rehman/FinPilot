@@ -4,6 +4,10 @@ FinPilot is an academic, Android-first financial decision-support project. It co
 
 > **This is an educational tool, not investment advice, a brokerage, or an automated trading system. Predictions and optimization results do not guarantee returns.**
 
+## Standalone Android release (P4)
+
+See the [Android release guide](docs/ANDROID_RELEASE.md) for the Cloudflare API, on-device models, signing and device checks. See [P4 status](docs/TODO.md) for outstanding verification. The FastAPI instructions below apply to development.
+
 ## Project progress
 
 ### Implemented

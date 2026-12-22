@@ -92,7 +92,7 @@ export function SignUpScreen({ navigation }: Props) {
     <AuthLayout
       title="Create your account"
       subtitle="Set up a personal FinPilot profile with isolated preferences and portfolio tracking."
-      footer={<ServerSettingsPanel />}
+      footer={__DEV__ ? <ServerSettingsPanel /> : null}
     >
       {submitError ? <FormAlert variant="error" message={submitError} /> : null}
 

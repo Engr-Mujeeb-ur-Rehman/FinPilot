@@ -148,6 +148,7 @@ export interface SentimentSummary {
 }
 
 export interface StockAnalysis {
+  features?: number[];
   historical_loss_fractions?: number[];
   ticker: string;
   companyName: string;
